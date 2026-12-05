@@ -10,6 +10,8 @@ import 'features/planet/provider/planet_provider.dart';
 import 'features/quest/provider/quest_provider.dart';
 import 'router.dart';
 import 'core/push/push_service.dart';
+import 'core/update/app_update.dart';
+import 'features/tutorial/routine_tutorial.dart';
 
 // 전역 navigatorKey (auth_interceptor에서 팝업 띄울 때 사용)
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
@@ -20,6 +22,9 @@ final GlobalKey<ScaffoldMessengerState> scaffoldMessengerKey = GlobalKey<Scaffol
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await PushService.init();
+  // 이 앱 버전 읽기 (서버 요청 헤더·업데이트 확인용) + 앱으로 돌아올 때 업데이트 확인
+  await AppUpdate.init();
+  AppUpdate.startWatching(navigatorKey);
   runApp(const HolyHabitApp());
 }
 
@@ -51,6 +56,9 @@ class HolyHabitApp extends StatelessWidget {
           useMaterial3: true,
         ),
         routerConfig: router,
+        // 따라하기 튜토리얼 층 (모든 화면 위)
+        builder: (context, child) =>
+            TutorialLayer(child: child ?? const SizedBox()),
       ),
     );
   }

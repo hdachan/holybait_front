@@ -12,6 +12,7 @@ import '../../../core/widgets/visible_frame_timer.dart';
 import '../../bag/screens/bag_screen.dart';
 import '../../quest/screens/quest_sheet.dart';
 import '../../quest/provider/quest_provider.dart';
+import '../../../core/widgets/press_bounce.dart';
 
 class CharacterScreen extends StatefulWidget {
   const CharacterScreen({super.key});
@@ -221,7 +222,7 @@ class _CharacterScreenState extends State<CharacterScreen> {
                         Positioned(
                           right: 12,
                           top: height * 0.42 - 60,
-                          child: GestureDetector(
+                          child: PressBounce(style: PressStyles.round, child: GestureDetector(
                             onTap: () => Navigator.of(context).push(
                                 MaterialPageRoute(builder: (_) => const BagScreen())),
                             child: Container(
@@ -244,7 +245,7 @@ class _CharacterScreenState extends State<CharacterScreen> {
                                     color: Color(0xFFEF7910), size: 26),
                               ),
                             ),
-                          ),
+                          )),
                         ),
 
                         // ── 퀘스트 버튼 (우측) ──
@@ -254,7 +255,7 @@ class _CharacterScreenState extends State<CharacterScreen> {
                           child: Consumer<QuestProvider>(
                             builder: (context, questProvider, _) {
                               final hasClaimable = questProvider.hasClaimable;
-                              return GestureDetector(
+                              return PressBounce(style: PressStyles.round, child: GestureDetector(
                                 onTap: () => showQuestSheet(context),
                                 child: Stack(
                                   clipBehavior: Clip.none,
@@ -303,7 +304,7 @@ class _CharacterScreenState extends State<CharacterScreen> {
                                       ),
                                   ],
                                 ),
-                              );
+                              ));
                             },
                           ),
                         ),
@@ -649,8 +650,6 @@ class _EquipButton extends StatefulWidget {
 }
 
 class _EquipButtonState extends State<_EquipButton> {
-  bool _pressed = false;
-
   @override
   Widget build(BuildContext context) {
     if (widget.stat.isActive) {
@@ -682,17 +681,11 @@ class _EquipButtonState extends State<_EquipButton> {
       );
     }
 
-    return GestureDetector(
-      onTapDown: (_) => setState(() => _pressed = true),
-      onTapUp: (_) {
-        setState(() => _pressed = false);
-        widget.onTap();
-      },
-      onTapCancel: () => setState(() => _pressed = false),
-      child: AnimatedScale(
-        scale: _pressed ? 0.92 : 1.0,
-        duration: const Duration(milliseconds: 100),
-        curve: Curves.easeInOut,
+    // 눌림 효과: 나무 판 버튼 (예전 0.92배 줄어들기를 바꿈)
+    return PressBounce(
+      style: PressStyles.wood,
+      child: GestureDetector(
+        onTap: widget.onTap,
         child: Stack(
           alignment: Alignment.center,
           children: [
@@ -1125,7 +1118,7 @@ class _BottomSlots extends StatelessWidget {
                   }
 
                   // 캐릭터 슬롯
-                  return GestureDetector(
+                  return PressBounce(style: PressStyles.card, child: GestureDetector(
                     onTap: () => onTap(i),
                     child: Padding(
                       padding: EdgeInsets.only(
@@ -1166,7 +1159,7 @@ class _BottomSlots extends StatelessWidget {
                         ],
                       ),
                     ),
-                  );
+                  ));
                 },
               ),
             ),

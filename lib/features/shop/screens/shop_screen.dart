@@ -5,6 +5,7 @@ import '../../../core/network/api_client.dart';
 import '../../currency/provider/currency_provider.dart';
 import '../../adventure/provider/adventure_provider.dart';
 import '../widgets/effect_shop_section.dart';
+import '../../../core/widgets/press_bounce.dart';
 
 class ShopScreen extends StatelessWidget {
   const ShopScreen({super.key});
@@ -92,7 +93,7 @@ class ShopScreen extends StatelessWidget {
                           left: 24,
                           right: 24,
                           bottom: 24,
-                          child: ElevatedButton(
+                          child: PressBounce(style: PressStyles.reward, child: ElevatedButton(
                             onPressed: () => _onGacha(context, currency),
                             style: ElevatedButton.styleFrom(
                               backgroundColor: const Color(0xFFEF7910),
@@ -111,7 +112,7 @@ class ShopScreen extends StatelessWidget {
                                         fontWeight: FontWeight.bold, fontSize: 16)),
                               ],
                             ),
-                          ),
+                          )),
                         ),
                       ],
                     ),

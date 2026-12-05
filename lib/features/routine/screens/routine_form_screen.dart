@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../provider/routine_provider.dart';
 import '../../../data/models/routine_model.dart';
 import 'exercise_pick_screen.dart';
+import '../../tutorial/routine_tutorial.dart';
 
 class RoutineFormScreen extends StatefulWidget {
   final RoutineModel? routine;
@@ -23,6 +24,9 @@ class _RoutineFormScreenState extends State<RoutineFormScreen> {
     super.initState();
     if (isEditMode) {
       _nameController.text = widget.routine!.name;
+    } else {
+      WidgetsBinding.instance
+          .addPostFrameCallback((_) => RoutineTutorial.instance.event('form_opened'));
     }
   }
 
@@ -70,7 +74,10 @@ class _RoutineFormScreenState extends State<RoutineFormScreen> {
                         fontWeight: FontWeight.bold,
                         color: Colors.white.withOpacity(0.8))),
                 const SizedBox(height: 8),
-                Container(
+                TutorialTarget(
+                  id: 'form_name',
+                  canNext: () => _nameController.text.trim().isNotEmpty,
+                  child: Container(
                   decoration: BoxDecoration(
                     color: const Color(0xFF0D0A1A).withOpacity(0.88),
                     borderRadius: BorderRadius.circular(12),
@@ -113,7 +120,7 @@ class _RoutineFormScreenState extends State<RoutineFormScreen> {
                     ),
                     onChanged: (_) => setState(() {}),
                   ),
-                ),
+                )),
                 const SizedBox(height: 20),
 
                 // 운동 불러오기
@@ -124,7 +131,9 @@ class _RoutineFormScreenState extends State<RoutineFormScreen> {
                         style: TextStyle(
                             fontWeight: FontWeight.bold,
                             color: Colors.white.withOpacity(0.8))),
-                    TextButton(
+                    TutorialTarget(
+                      id: 'form_pick',
+                      child: TextButton(
                       onPressed: () => Navigator.push(
                         context,
                         MaterialPageRoute(
@@ -133,7 +142,7 @@ class _RoutineFormScreenState extends State<RoutineFormScreen> {
                       ),
                       child: const Text('불러오기',
                           style: TextStyle(color: Color(0xFFF4A259))),
-                    ),
+                    )),
                   ],
                 ),
               ],
@@ -208,6 +217,8 @@ class _RoutineFormScreenState extends State<RoutineFormScreen> {
     child: SafeArea(
     child: Padding(
     padding: const EdgeInsets.all(16),
+    child: TutorialTarget(
+    id: 'form_save',
     child: ElevatedButton(
     onPressed: _nameController.text.trim().isEmpty ||
     provider.selectedExercises.isEmpty
@@ -220,6 +231,10 @@ class _RoutineFormScreenState extends State<RoutineFormScreen> {
     widget.routine!.id, name);
     } else {
     success = await provider.createRoutine(name);
+    if (success && provider.routines.isNotEmpty) {
+    RoutineTutorial.instance
+        .event('routine_created', id: provider.routines.first.id);
+    }
     }
     if (success && context.mounted) Navigator.pop(context);
     },
@@ -237,7 +252,7 @@ class _RoutineFormScreenState extends State<RoutineFormScreen> {
     style: const TextStyle(
     fontSize: 16, fontWeight: FontWeight.bold),
     ),
-    ),
+    )),
     ),
     ),
     ),

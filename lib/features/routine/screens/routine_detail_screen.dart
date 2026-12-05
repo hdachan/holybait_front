@@ -4,6 +4,9 @@ import '../../../data/models/routine_model.dart';
 import '../../../data/repositories/routine_repository.dart';
 import 'exercise_pick_screen.dart';
 import 'workout_log_screen.dart';
+import '../../tutorial/routine_tutorial.dart';
+import 'package:provider/provider.dart';
+import '../../auth/provider/auth_provider.dart';
 
 class RoutineDetailScreen extends StatefulWidget {
   final RoutineModel routine;
@@ -14,6 +17,7 @@ class RoutineDetailScreen extends StatefulWidget {
 }
 
 class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
+  final _tutorial = RoutineTutorial.instance;
   final _repository = RoutineRepository();
   bool _isEditMode = false;
   bool _isSaving = false;
@@ -26,6 +30,25 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
     super.initState();
     _initRows(widget.routine.exercises);
     _refreshFromServer();
+    WidgetsBinding.instance.addPostFrameCallback(
+        (_) {
+      _tutorial.event('detail_opened', id: widget.routine.id);
+      // 루틴에 처음 들어옴 → 운동 기록하기 따라하기 (퀘스트 '첫 운동 기록하기'가 진행 중일 때만)
+      _tutorial.maybeAutoStart(
+          TutorialKind.log, context.read<AuthProvider>().user?.uuid ?? '');
+    });
+    // 따라하기: 슈퍼세트로 묶을 운동 2개를 골랐는지
+    _tutorial.conditions['edit_two'] = _hasTwoSelected;
+  }
+
+  bool _hasTwoSelected() => _selecting.length >= 2;
+
+  @override
+  void dispose() {
+    if (_tutorial.conditions['edit_two'] == _hasTwoSelected) {
+      _tutorial.conditions.remove('edit_two');
+    }
+    super.dispose();
   }
 
   Future<void> _refreshFromServer() async {
@@ -156,6 +179,7 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
           indices.first, _SupersetItem(exercises: exercises, groupId: groupId));
       _selecting.clear();
     });
+    _tutorial.event('superset_made');
   }
 
   void _breakSuperset(int rowIndex) {
@@ -211,6 +235,7 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
           _initRows(saved.exercises);
           _isSaving = false;
         });
+        _tutorial.event('edit_saved');
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: const Row(children: [
             Icon(Icons.check_circle_outline, color: Colors.white, size: 18),
@@ -290,7 +315,9 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
                         strokeWidth: 2,
                         color: Colors.white.withOpacity(0.6))),
               )
-                  : IconButton(
+                  : TutorialTarget(
+                id: 'detail_add',
+                child: IconButton(
                 icon: const Icon(Icons.add, color: Colors.white),
                 onPressed: () async {
                   await Navigator.push(
@@ -305,12 +332,14 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
                     ),
                   );
                 },
-              ),
+              )),
             AnimatedSwitcher(
               duration: const Duration(milliseconds: 200),
               child: _isEditMode
-                  ? TextButton.icon(
+                  ? TutorialTarget(
                 key: const ValueKey('save'),
+                id: 'edit_save',
+                child: TextButton.icon(
                 onPressed: _isSaving ? null : _saveChanges,
                 icon: _isSaving
                     ? SizedBox(
@@ -323,16 +352,19 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
                     size: 18, color: Color(0xFFF4A259)),
                 label: const Text('저장',
                     style: TextStyle(color: Color(0xFFF4A259))),
-              )
-                  : IconButton(
+              ))
+                  : TutorialTarget(
                 key: const ValueKey('edit'),
+                id: 'detail_edit',
+                child: IconButton(
                 icon: const Icon(Icons.tune_rounded, color: Colors.white),
                 onPressed: () => setState(() {
                   _isEditMode = true;
                   _selecting.clear();
                   _rowsSnapshot = List.from(_rows);
+                  _tutorial.event('edit_opened');
                 }),
-              ),
+              )),
             ),
           ],
         ),
@@ -379,6 +411,14 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
       itemCount: _rows.length,
       itemBuilder: (_, i) {
         final row = _rows[i];
+        final card = _normalCard(row);
+        // 따라하기: 첫 운동을 눌러 기록 화면으로
+        return i == 0 ? TutorialTarget(id: 'detail_row', child: card) : card;
+      },
+    );
+  }
+
+  Widget _normalCard(_RowItem row) {
         if (row is _SingleItem) {
           return _SingleCard(
             item: row,
@@ -399,8 +439,6 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
             ),
           );
         }
-      },
-    );
   }
 
   Widget _buildEditMode() {
@@ -409,7 +447,9 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
       children: [
         _buildBanner(),
         Expanded(
-          child: ReorderableListView.builder(
+          child: TutorialTarget(
+            id: 'edit_list',
+            child: ReorderableListView.builder(
             proxyDecorator: reorderProxyDecorator, // 끌 때 카드 뒤 흰 바탕 없애기
             // 안드로이드 하단 버튼(내비게이션 바)에 마지막 운동이 가려지지 않게 그 높이만큼 더 띄움
       padding: EdgeInsets.fromLTRB(
@@ -467,7 +507,7 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
                 );
               }
             },
-          ),
+          )),
         ),
       ],
     );
@@ -533,7 +573,9 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
               child: const Text('취소', style: TextStyle(fontSize: 13)),
             ),
             const SizedBox(width: 4),
-            FilledButton.icon(
+            TutorialTarget(
+              id: 'edit_superset',
+              child: FilledButton.icon(
               onPressed: _selecting.length >= 2 ? _applySuperset : null,
               icon: const Icon(Icons.link_rounded, size: 16),
               label: const Text('슈퍼세트로 묶기',
@@ -544,7 +586,7 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
                 padding: const EdgeInsets.symmetric(
                     horizontal: 14, vertical: 8),
               ),
-            ),
+            )),
           ],
         ),
       ),

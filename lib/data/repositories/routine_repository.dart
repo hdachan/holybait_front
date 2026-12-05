@@ -39,9 +39,10 @@ class RoutineRepository {
 
   Future<WorkoutSaveResult> saveWorkout(
       int routineExerciseId,
-      List<Map<String, dynamic>> sets,
-      ) =>
-      _remote.saveWorkout(routineExerciseId, sets);
+      List<Map<String, dynamic>> sets, {
+      bool tutorial = false,
+      }) =>
+      _remote.saveWorkout(routineExerciseId, sets, tutorial: tutorial);
 
   Future<RecentSetsResponse?> getRecentSets(int routineExerciseId) =>
       _remote.getRecentSets(routineExerciseId);

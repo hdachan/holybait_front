@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../provider/routine_provider.dart';
 import '../../../data/models/exercise_model.dart';
+import '../../tutorial/routine_tutorial.dart';
 
 class ExercisePickScreen extends StatefulWidget {
   final void Function(List<ExerciseModel>)? onComplete;
@@ -34,6 +35,7 @@ class _ExercisePickScreenState extends State<ExercisePickScreen> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<RoutineProvider>().loadExercises();
+      if (!_isStandaloneMode) RoutineTutorial.instance.event('pick_opened');
     });
   }
 
@@ -86,6 +88,7 @@ class _ExercisePickScreenState extends State<ExercisePickScreen> {
       Navigator.pop(context);
     } else {
       Navigator.pop(context);
+      RoutineTutorial.instance.event('pick_closed');
     }
   }
 
@@ -218,7 +221,10 @@ class _ExercisePickScreenState extends State<ExercisePickScreen> {
 
               // 운동 목록
               Expanded(
-                child: ListView.builder(
+                child: TutorialTarget(
+                  id: 'pick_list',
+                  canNext: () => _selectedCount >= 2,
+                  child: ListView.builder(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                   itemCount: exercises.length,
                   itemBuilder: (_, i) {
@@ -330,7 +336,7 @@ class _ExercisePickScreenState extends State<ExercisePickScreen> {
                       ),
                     );
                   },
-                ),
+                )),
               ),
             ],
           ),
@@ -341,7 +347,9 @@ class _ExercisePickScreenState extends State<ExercisePickScreen> {
         child: SafeArea(
           child: Padding(
             padding: const EdgeInsets.all(16),
-            child: ElevatedButton(
+            child: TutorialTarget(
+              id: 'pick_done',
+              child: ElevatedButton(
               onPressed: _selectedCount == 0 ? null : _complete,
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFFF4A259),
@@ -356,7 +364,7 @@ class _ExercisePickScreenState extends State<ExercisePickScreen> {
               child: Text('완료하기 ($_selectedCount)',
                   style: const TextStyle(
                       fontSize: 16, fontWeight: FontWeight.bold)),
-            ),
+            )),
           ),
         ),
       ),

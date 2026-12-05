@@ -7,6 +7,7 @@ import 'planet_detail_screen.dart';
 import '../../currency/provider/currency_provider.dart';
 import '../../../core/widgets/currency_badge.dart';
 import '../../../core/widgets/visible_frame_timer.dart';
+import '../../../core/widgets/press_bounce.dart';
 
 class PlanetScreen extends StatefulWidget {
   const PlanetScreen({super.key});
@@ -97,7 +98,12 @@ class _PlanetScreenState extends State<PlanetScreen> {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Expanded(flex: 3, child: _PlanetAnimation(imageKey: planet.imageKey, isActive: isActive)),
+                        Expanded(
+                            flex: 3,
+                            // 눌림 효과: 카드 (행성 그림만, 탐험하기 버튼과 겹치지 않게)
+                            child: PressBounce(
+                                style: PressStyles.card,
+                                child: _PlanetAnimation(imageKey: planet.imageKey, isActive: isActive))),
                         const SizedBox(height: 20),
                         // 행성 이름 (판넬 배경)
                         Stack(
@@ -136,7 +142,7 @@ class _PlanetScreenState extends State<PlanetScreen> {
                         ),
                         const SizedBox(height: 16),
                         if (isActive)
-                          GestureDetector(
+                          PressBounce(style: PressStyles.wood, child: GestureDetector(
                             onTap: () => Navigator.push(
                               context,
                               MaterialPageRoute(builder: (_) => PlanetDetailScreen(planet: planet)),
@@ -156,7 +162,9 @@ class _PlanetScreenState extends State<PlanetScreen> {
                                         fontSize: 15)),
                               ],
                             ),
-                          ),
+                          )),
+                        // 버튼이 행성 칸 맨 아래에 붙어 있어서, 눌릴 때 아래로 내려가면 칸 밖이 잘려 보였음 → 여유
+                        const SizedBox(height: 12),
                       ],
                     ),
                   ),

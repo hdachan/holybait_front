@@ -78,6 +78,13 @@ flutter:
     - assets/images/effects/lightning/
     - assets/images/effects/star_pop/
     - assets/images/effects/magic_burst/
+    - assets/images/effects/ice_slash/
+    - assets/images/effects/triple_slash/
+    - assets/images/effects/holy_light/
+    - assets/images/effects/shadow_slash/
+    - assets/images/effects/heart_pop/
+    - assets/images/effects/meteor/
+    - assets/images/effects/wind_slash/
     - assets/images/effects/claw/
     - assets/images/effects/bite/
     - assets/images/effects/crack/
@@ -96,6 +103,7 @@ flutter:
     - assets/images/ui/home_background/
     - assets/images/onboarding/
     - assets/images/onboarding/icon/
+    - assets/images/nav/
     - assets/images/ui/icon/
     - assets/images/shop/
     - assets/images/home/

@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 
 import '../../../data/models/adventure_model.dart';
 import '../screens/battle_screen.dart';
+import '../../routine/save_fx/save_fx_preview_screen.dart';
+import '../../dev/press_demo_screen.dart';
 import 'battle_anim_config.dart';
 import 'battle_anim_player.dart';
 
@@ -127,6 +129,16 @@ class _BattlePreviewScreenState extends State<BattlePreviewScreen> {
         foregroundColor: Colors.white,
         title: const Text('배틀 연출 미리보기 (개발용)', style: TextStyle(fontSize: 16)),
         actions: [
+          TextButton(
+            onPressed: () => Navigator.push(
+                context, MaterialPageRoute(builder: (_) => const PressDemoScreen())),
+            child: const Text('버튼 ▶', style: TextStyle(color: Color(0xFFF4A259))),
+          ),
+          TextButton(
+            onPressed: () => Navigator.push(
+                context, MaterialPageRoute(builder: (_) => const SaveFxPreviewScreen())),
+            child: const Text('저장 ▶', style: TextStyle(color: Color(0xFFF4A259))),
+          ),
           TextButton(
             onPressed: _monster == null ? null : _openMockBattle,
             child: const Text('모의 배틀 ▶', style: TextStyle(color: Color(0xFFF4A259))),

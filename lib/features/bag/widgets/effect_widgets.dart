@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../../data/models/item_model.dart';
 import '../../adventure/battle_anim/battle_anim_config.dart';
 import '../../adventure/battle_anim/battle_anim_player.dart';
+import '../../../core/widgets/press_bounce.dart';
 
 // 가방·상점이 같이 쓰는 이펙트 카드와 상세(미리보기) 창
 
@@ -67,7 +68,7 @@ class EffectCard extends StatelessWidget {
         ? null
         : BattleAnimAsset.effectPaths(effect.key, effect.frames)[effect.frames ~/ 2];
     const fallback = Center(child: Icon(Icons.auto_awesome, color: effectAccent, size: 28));
-    return GestureDetector(
+    return PressBounce(style: PressStyles.card, child: GestureDetector(
       onTap: onTap,
       child: Container(
         decoration: BoxDecoration(
@@ -114,7 +115,7 @@ class EffectCard extends StatelessWidget {
           ],
         ),
       ),
-    );
+    ));
   }
 }
 

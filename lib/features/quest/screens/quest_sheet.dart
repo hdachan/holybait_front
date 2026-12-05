@@ -3,6 +3,10 @@ import 'package:provider/provider.dart';
 import '../provider/quest_provider.dart';
 import '../../../data/models/quest_model.dart';
 import '../../currency/provider/currency_provider.dart';
+import '../../main/provider/main_provider.dart';
+import '../../tutorial/routine_tutorial.dart';
+import '../../../core/widgets/press_bounce.dart';
+import '../../routine/provider/routine_provider.dart';
 
 void showQuestSheet(BuildContext context) {
   showModalBottomSheet(
@@ -259,6 +263,32 @@ class _QuestItem extends StatelessWidget {
                 Text(quest.description,
                     style: TextStyle(
                         color: Colors.white.withOpacity(0.4), fontSize: 11)),
+                // '첫 루틴 만들기'·'첫 운동 기록하기'는 따라하기로 다시 볼 수 있음
+                if (type == 'tutorial' &&
+                    (quest.actionType == 'create_routine' ||
+                        quest.actionType == 'log_workout'))
+                  GestureDetector(
+                    onTap: () {
+                      // 루틴이 하나도 없으면 기록 연습을 할 수 없어서 루틴 만들기부터
+                      final noRoutine =
+                          context.read<RoutineProvider>().routines.isEmpty;
+                      final kind = quest.actionType == 'log_workout' && !noRoutine
+                          ? TutorialKind.log
+                          : TutorialKind.routine;
+                      context.read<MainProvider>().setIndex(0); // 홈 탭으로
+                      Navigator.pop(context); // 퀘스트 창 닫기
+                      RoutineTutorial.instance.start(kind,
+                          forLog: quest.actionType == 'log_workout' && noRoutine);
+                    },
+                    child: const Padding(
+                      padding: EdgeInsets.only(top: 4),
+                      child: Text('따라하기 ▶',
+                          style: TextStyle(
+                              color: Color(0xFFF4A259),
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold)),
+                    ),
+                  ),
                 const SizedBox(height: 6),
                 Row(
                   children: [
@@ -291,7 +321,7 @@ class _QuestItem extends StatelessWidget {
 
           // 보상 버튼
           if (quest.isCompleted)
-            GestureDetector(
+            PressBounce(style: PressStyles.reward, child: GestureDetector(
               onTap: () async {
                 final result = await context
                     .read<QuestProvider>()
@@ -321,7 +351,7 @@ class _QuestItem extends StatelessWidget {
                         fontSize: 12,
                         fontWeight: FontWeight.bold)),
               ),
-            )
+            ))
           else if (quest.isClaimed)
             Icon(Icons.check, color: Colors.white.withOpacity(0.2), size: 20)
           else

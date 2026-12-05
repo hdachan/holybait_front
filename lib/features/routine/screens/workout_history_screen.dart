@@ -1,10 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../main/provider/main_provider.dart';
 import '../../../data/repositories/routine_repository.dart';
 import '../../../data/models/workout_history_model.dart';
 import 'workout_history_detail_screen.dart';
 
 class WorkoutHistoryScreen extends StatefulWidget {
-  const WorkoutHistoryScreen({super.key});
+  const WorkoutHistoryScreen({super.key, this.isTab = false});
+
+  /// 하단 탭 '기록'으로 쓰는 중 (탭 번호 [tabIndex])
+  final bool isTab;
+  static const tabIndex = 2;
 
   @override
   State<WorkoutHistoryScreen> createState() => _WorkoutHistoryScreenState();
@@ -16,10 +22,31 @@ class _WorkoutHistoryScreenState extends State<WorkoutHistoryScreen> {
   WorkoutSummaryModel? _summary;
   bool _isLoading = true;
 
+  MainProvider? _main;
+  bool _wasShown = false;
+
   @override
   void initState() {
     super.initState();
-    _load();
+    if (widget.isTab) {
+      // 탭은 앱 시작 때 같이 만들어지므로, 처음 보일 때와 다시 들어올 때마다 불러옴
+      _main = context.read<MainProvider>()..addListener(_onTabChanged);
+      _onTabChanged();
+    } else {
+      _load();
+    }
+  }
+
+  void _onTabChanged() {
+    final shown = _main!.currentIndex == WorkoutHistoryScreen.tabIndex;
+    if (shown && !_wasShown) _load();
+    _wasShown = shown;
+  }
+
+  @override
+  void dispose() {
+    _main?.removeListener(_onTabChanged);
+    super.dispose();
   }
 
   Future<void> _load() async {

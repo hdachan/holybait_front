@@ -201,6 +201,41 @@
       "key": "magic_burst",
       "name": "마법 폭발",
       "frames": 12
+    },
+    {
+      "key": "ice_slash",
+      "name": "얼음 베기",
+      "frames": 10
+    },
+    {
+      "key": "triple_slash",
+      "name": "3연속 베기",
+      "frames": 12
+    },
+    {
+      "key": "holy_light",
+      "name": "성스러운 빛",
+      "frames": 12
+    },
+    {
+      "key": "shadow_slash",
+      "name": "어둠 베기",
+      "frames": 10
+    },
+    {
+      "key": "heart_pop",
+      "name": "하트 팡팡",
+      "frames": 10
+    },
+    {
+      "key": "meteor",
+      "name": "유성 낙하",
+      "frames": 12
+    },
+    {
+      "key": "wind_slash",
+      "name": "바람 베기",
+      "frames": 10
     }
   ],
   "clawEffects": [

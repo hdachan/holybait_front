@@ -9,6 +9,7 @@ import '../device/device_info.dart';
 import '../session/reset_user_data.dart';
 import '../error/app_exception.dart';
 import '../storage/secure_storage.dart';
+import '../update/app_update.dart';
 
 // main.dart에서 선언한 전역 키
 // final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
@@ -50,6 +51,18 @@ class AuthInterceptor extends Interceptor {
     }
 
     final statusCode = err.response?.statusCode;
+    // 점검 모드 (관리자 사이트에서 켬, 2026-12-05): 점검 창 → 끝나면 스플래시부터 다시
+    if (statusCode == 503) {
+      final data = err.response?.data;
+      if (data is Map && data['code'] == '503_001') {
+        final ctx = navigatorKey.currentContext;
+        if (ctx != null) {
+          AppUpdate.showMaintenance(ctx, data['message'] as String?, restart: true);
+        }
+        handler.next(err);
+        return;
+      }
+    }
     if (_isConnectionProblem(err)) {
       _showConnectionNotice();
       handler.next(err);

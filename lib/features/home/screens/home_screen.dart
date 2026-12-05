@@ -4,12 +4,17 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../../routine/provider/routine_provider.dart';
 import '../../routine/screens/routine_form_screen.dart';
-import '../../routine/screens/workout_history_screen.dart';
 import '../../currency/provider/currency_provider.dart';
 import '../../../data/models/routine_model.dart';
 import '../../step/step_provider.dart';
 import '../../step/widgets/step_voyage_widget.dart';
 import '../../auth/provider/auth_provider.dart';
+import '../../../core/widgets/press_bounce.dart';
+import '../../tutorial/routine_tutorial.dart';
+
+// 밝은 배경용 색 (2026-12-01 홈 흰 배경): 진한 갈색 글자, 크림색 카드
+const _ink = Color(0xFF3B2414);
+const _cream = Color(0xFFFFF3DF);
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -26,6 +31,7 @@ class _HomeScreenState extends State<HomeScreen>
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
+    RoutineTutorial.instance.showRoutineTab.addListener(_toRoutineTab);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<RoutineProvider>().loadRoutines();
       // 걸음이 서버에 저장되면 누적 걸음(내 정보)을 다시 받아옴
@@ -36,11 +42,17 @@ class _HomeScreenState extends State<HomeScreen>
       step.onDayChanged = context.read<CurrencyProvider>().load;
       step.init(owner: auth.user?.uuid ?? '');
       context.read<CurrencyProvider>().load();
+      // 루틴 탭 처음 들어옴 → 따라하기 (서버 퀘스트 '첫 루틴 만들기'가 진행 중일 때만)
+      RoutineTutorial.instance
+          .maybeAutoStart(TutorialKind.routine, auth.user?.uuid ?? '');
     });
   }
 
+  void _toRoutineTab() => _tabController.animateTo(0);
+
   @override
   void dispose() {
+    RoutineTutorial.instance.showRoutineTab.removeListener(_toRoutineTab);
     _tabController.dispose();
     super.dispose();
   }
@@ -50,7 +62,8 @@ class _HomeScreenState extends State<HomeScreen>
     return Scaffold(
       backgroundColor: Colors.transparent,
       appBar: AppBar(
-        backgroundColor: Colors.black,
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.white,
         elevation: 0,
         title: SvgPicture.asset(
           'assets/images/ui/logo.svg',
@@ -63,7 +76,7 @@ class _HomeScreenState extends State<HomeScreen>
           indicatorColor: const Color(0xFFF4A259),
           indicatorWeight: 2,
           labelColor: const Color(0xFFF4A259),
-          unselectedLabelColor: Colors.white38,
+          unselectedLabelColor: _ink.withOpacity(0.4),
           labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
           tabs: const [
             Tab(text: '루틴'),
@@ -74,10 +87,8 @@ class _HomeScreenState extends State<HomeScreen>
       body: Stack(
         fit: StackFit.expand,
         children: [
-          Image.asset(
-            'assets/images/ui/home_background/home_bg.png',
-            fit: BoxFit.cover,
-          ),
+          // 흰 배경 (2026-12-01). 예전 그림 assets/images/ui/home_background/home_bg.png 은 남겨 둠
+          const ColoredBox(color: Colors.white),
           TabBarView(
             controller: _tabController,
             children: const [
@@ -86,26 +97,6 @@ class _HomeScreenState extends State<HomeScreen>
             ],
           ),
         ],
-      ),
-      floatingActionButton: ListenableBuilder(
-        listenable: _tabController,
-        builder: (context, _) {
-          if (_tabController.index != 0) return const SizedBox.shrink();
-          return FloatingActionButton(
-            backgroundColor: const Color(0xFFF4A259),
-            foregroundColor: Colors.black,
-            onPressed: () async {
-              context.read<RoutineProvider>().clearSelected();
-              await Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const RoutineFormScreen()),
-              );
-              if (!context.mounted) return;
-              context.read<RoutineProvider>().loadRoutines();
-            },
-            child: const Icon(Icons.add),
-          );
-        },
       ),
     );
   }
@@ -120,62 +111,112 @@ class _RoutineTab extends StatelessWidget {
     final provider = context.watch<RoutineProvider>();
 
     return provider.isLoading
-        ? const Center(child: CircularProgressIndicator(color: Colors.white))
+        ? const Center(child: CircularProgressIndicator(color: _ink))
         : provider.routines.isEmpty
         ? _buildEmpty(context)
         : _buildList(context, provider.routines);
   }
 
   Widget _buildEmpty(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.fitness_center, size: 64, color: Colors.white.withOpacity(0.3)),
-          const SizedBox(height: 16),
-          const Text('루틴을 추가해주세요',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white)),
-          const SizedBox(height: 8),
-          Text('나만의 완벽한 운동 루틴을 만들어보세요.',
-              style: TextStyle(color: Colors.white.withOpacity(0.5))),
-        ],
-      ),
+    return ListView(
+      padding: EdgeInsets.fromLTRB(
+          16, 48, 16, 24 + MediaQuery.of(context).viewPadding.bottom),
+      children: [
+        Icon(Icons.fitness_center, size: 64, color: _ink.withOpacity(0.3)),
+        const SizedBox(height: 16),
+        const Text('루틴을 추가해주세요',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: _ink)),
+        const SizedBox(height: 8),
+        Text('나만의 완벽한 운동 루틴을 만들어보세요.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: _ink.withOpacity(0.5))),
+        const SizedBox(height: 28),
+        const _NewRoutineButton(),
+      ],
     );
   }
 
   Widget _buildList(BuildContext context, List<RoutineModel> routines) {
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
+      padding: EdgeInsets.fromLTRB(
+          16, 16, 16, 24 + MediaQuery.of(context).viewPadding.bottom),
       children: [
-        GestureDetector(
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const WorkoutHistoryScreen()),
-          ),
-          child: Container(
-            margin: const EdgeInsets.only(bottom: 12),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.06),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: const Color(0xFFF4A259).withOpacity(0.3)),
-            ),
-            child: Row(
-              children: [
-                Icon(Icons.history_rounded, color: const Color(0xFFF4A259), size: 20),
-                const SizedBox(width: 10),
-                const Text('전체 운동 기록 보기',
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFFF4A259))),
-                const Spacer(),
-                Icon(Icons.chevron_right, color: const Color(0xFFF4A259).withOpacity(0.7), size: 20),
-              ],
-            ),
-          ),
-        ),
-        ...routines.map((routine) => _RoutineCard(routine: routine)),
+        // 첫 카드 = 운동 기록하기 따라하기가 가리킴
+        for (var i = 0; i < routines.length; i++)
+          i == 0
+              ? TutorialTarget(
+                  id: 'home_first_card', child: _RoutineCard(routine: routines[i]))
+              : _RoutineCard(routine: routines[i]),
+        const SizedBox(height: 4),
+        const _NewRoutineButton(),
       ],
     );
   }
+}
+
+/// 목록 맨 아래 '+ 새 루틴' (예전 오른쪽 아래 둥근 + 버튼 자리 이동, 따라하기 'home_fab'도 여기)
+class _NewRoutineButton extends StatelessWidget {
+  const _NewRoutineButton();
+
+  @override
+  Widget build(BuildContext context) {
+    return TutorialTarget(
+      id: 'home_fab',
+      child: PressBounce(
+        style: PressStyles.card,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () async {
+            context.read<RoutineProvider>().clearSelected();
+            await Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const RoutineFormScreen()),
+            );
+            if (!context.mounted) return;
+            context.read<RoutineProvider>().loadRoutines();
+          },
+          child: CustomPaint(
+            painter: _DashedBorder(color: _ink.withOpacity(0.25), radius: 16),
+            child: const SizedBox(
+              height: 64,
+              child: Center(
+                child: Text('+ 새 루틴',
+                    style: TextStyle(
+                        fontSize: 16, fontWeight: FontWeight.w800, color: _ink)),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 점선 테두리
+class _DashedBorder extends CustomPainter {
+  final Color color;
+  final double radius;
+  _DashedBorder({required this.color, required this.radius});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.75;
+    final rrect = RRect.fromRectAndRadius(
+        (Offset.zero & size).deflate(1), Radius.circular(radius));
+    for (final m in (Path()..addRRect(rrect)).computeMetrics()) {
+      for (double d = 0; d < m.length; d += 12) {
+        canvas.drawPath(m.extractPath(d, (d + 6).clamp(0, m.length)), paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DashedBorder old) =>
+      old.color != color || old.radius != radius;
 }
 
 // ── 걸음수 탭 ──
@@ -204,9 +245,9 @@ class _StepTab extends StatelessWidget {
             width: double.infinity,
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.06),
+              color: _cream,
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: Colors.white.withOpacity(0.08)),
+              border: Border.all(color: _ink.withOpacity(0.12), width: 1.75),
             ),
             child: Column(
               children: [
@@ -214,7 +255,7 @@ class _StepTab extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text('받을 수 있는 코인',
-                        style: TextStyle(fontSize: 14, color: Colors.white.withOpacity(0.5))),
+                        style: TextStyle(fontSize: 14, color: _ink.withOpacity(0.5))),
                     Row(children: [
                       const Text('👟', style: TextStyle(fontSize: 16)),
                       const SizedBox(width: 4),
@@ -232,9 +273,9 @@ class _StepTab extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text('오늘 신발코인',
-                            style: TextStyle(fontSize: 12, color: Colors.white.withOpacity(0.4))),
+                            style: TextStyle(fontSize: 12, color: _ink.withOpacity(0.4))),
                         Text('${currency.todayShoeCoin} / ${currency.dailyCap}개',
-                            style: TextStyle(fontSize: 12, color: Colors.white.withOpacity(0.4))),
+                            style: TextStyle(fontSize: 12, color: _ink.withOpacity(0.4))),
                       ],
                     ),
                     const SizedBox(height: 6),
@@ -245,13 +286,13 @@ class _StepTab extends StatelessWidget {
                             ? currency.todayShoeCoin / currency.dailyCap
                             : 0,
                         minHeight: 8,
-                        backgroundColor: Colors.white.withOpacity(0.1),
+                        backgroundColor: _ink.withOpacity(0.1),
                         valueColor: const AlwaysStoppedAnimation(Color(0xFF42A5F5)),
                       ),
                     ),
                     const SizedBox(height: 4),
                     Text('운동 + 걸음수 합산',
-                        style: TextStyle(fontSize: 11, color: Colors.white.withOpacity(0.3))),
+                        style: TextStyle(fontSize: 11, color: _ink.withOpacity(0.3))),
                   ],
                 ),
               ],
@@ -261,14 +302,14 @@ class _StepTab extends StatelessWidget {
           SizedBox(
             width: double.infinity,
             height: 52,
-            child: ElevatedButton(
+            child: PressBounce(style: PressStyles.reward, child: ElevatedButton(
               onPressed: canPress
                   ? () => _onClaim(context, step, currency)
                   : null,
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF42A5F5),
                 foregroundColor: Colors.white,
-                disabledBackgroundColor: Colors.white.withOpacity(0.1),
+                disabledBackgroundColor: _ink.withOpacity(0.1),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                 elevation: 0,
               ),
@@ -283,7 +324,7 @@ class _StepTab extends StatelessWidget {
                           ? '👟 신발코인 $claimable개 받기'
                           : '1,000보 이상 걸으면 받을 수 있어요',
                   style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
-            ),
+            )),
           ),
           if (step.error != null) ...[
             const SizedBox(height: 12),
@@ -335,72 +376,105 @@ class _RoutineCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      decoration: BoxDecoration(
-        color: const Color(0xFF0D0A1A).withOpacity(0.70),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFF8B5E3C).withOpacity(0.5), width: 1),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFFF4A259).withOpacity(0.08),
-            blurRadius: 12,
-            spreadRadius: 2,
-          ),
-        ],
+    final card = _card(context);
+    // 따라하기에서 방금 만든 루틴이면 튜토리얼이 가리킴
+    return routine.id == RoutineTutorial.instance.routineId
+        ? TutorialTarget(id: 'home_card', child: card)
+        : card;
+  }
+
+  /// 루틴에 넣어 둔 운동 이름: 3개까지는 다, 넘으면 앞 2개 + '외 N개'
+  String _exerciseText() {
+    final ex = [...routine.exercises]
+      ..sort((a, b) => a.orderIndex.compareTo(b.orderIndex));
+    if (ex.isEmpty) return '운동을 추가해 주세요';
+    final names = ex.map((e) => e.exerciseName).toList();
+    if (names.length <= 3) return names.join(' · ');
+    return '${names.take(2).join(' · ')} 외 ${names.length - 2}개';
+  }
+
+  /// 길게 누르기 = 수정 / 삭제 (예전 ⋮ 메뉴)
+  void _showMenu(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xFFFFF3DF),
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(18))),
+      builder: (sheet) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 8),
+            Text(routine.name,
+                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: _ink)),
+            ListTile(
+              leading: const Icon(Icons.edit_outlined, color: _ink),
+              title: const Text('수정', style: TextStyle(color: _ink, fontWeight: FontWeight.w600)),
+              onTap: () async {
+                Navigator.pop(sheet);
+                context.read<RoutineProvider>().setSelectedFromRoutine(routine);
+                await Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => RoutineFormScreen(routine: routine)),
+                );
+                if (!context.mounted) return;
+                context.read<RoutineProvider>().loadRoutines();
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.delete_outline, color: Colors.redAccent),
+              title: const Text('삭제', style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.w600)),
+              onTap: () {
+                Navigator.pop(sheet);
+                _showDeleteDialog(context);
+              },
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(14),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: () => context.push('/routine/${routine.id}', extra: routine),
-            splashColor: const Color(0xFFF4A259).withOpacity(0.15),
-            highlightColor: const Color(0xFFF4A259).withOpacity(0.1),
-            child: ListTile(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              leading: Container(
-                width: 44, height: 44,
-                decoration: BoxDecoration(
-                  color: const Color(0xFF1A3A4A),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Image.asset('assets/images/ui/icon/home_holy_icon.png', width: 20, height: 20, fit: BoxFit.contain),
-              ),
-              title: Text(routine.name,
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Colors.white)),
-              subtitle: Text(
-                  '${routine.exerciseCount}개의 운동',
-                  style: TextStyle(color: Colors.white.withOpacity(0.4), fontSize: 12)),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.chevron_right, color: const Color(0xFFF4A259).withOpacity(0.7), size: 20),
-                  PopupMenuButton(
-                    icon: Icon(Icons.more_vert, color: Colors.white.withOpacity(0.4), size: 20),
-                    color: const Color(0xFF1E1225),
-                    itemBuilder: (_) => [
-                      const PopupMenuItem(value: 'edit',
-                          child: Text('수정', style: TextStyle(color: Colors.white))),
-                      const PopupMenuItem(value: 'delete',
-                          child: Text('삭제', style: TextStyle(color: Colors.redAccent))),
+    );
+  }
+
+  Widget _card(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: PressBounce(
+        style: PressStyles.card,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => context.push('/routine/${routine.id}', extra: routine),
+          onLongPress: () => _showMenu(context),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(18, 14, 10, 14),
+            decoration: BoxDecoration(
+              // 걸음 카드와 같은 파스텔 크림 + 옅은 테두리 (2026-12-02 사용자 요청)
+              color: _cream,
+              borderRadius: BorderRadius.circular(16),
+              // 정보 카드 규칙 (2026-12-02 사용자 결정): 옅은 갈색 1.75
+              border: Border.all(color: _ink.withOpacity(0.12), width: 1.75),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(routine.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontWeight: FontWeight.w700, fontSize: 16, color: _ink)),
+                      const SizedBox(height: 3),
+                      Text(_exerciseText(),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 13, color: _ink.withOpacity(0.6))),
                     ],
-                    onSelected: (value) async {
-                      if (value == 'edit') {
-                        context.read<RoutineProvider>().setSelectedFromRoutine(routine);
-                        await Navigator.push(
-                          context,
-                          MaterialPageRoute(builder: (_) => RoutineFormScreen(routine: routine)),
-                        );
-                        if (!context.mounted) return;
-                        context.read<RoutineProvider>().loadRoutines();
-                      } else if (value == 'delete') {
-                        _showDeleteDialog(context);
-                      }
-                    },
                   ),
-                ],
-              ),
+                ),
+                Icon(Icons.chevron_right_rounded, color: _ink.withOpacity(0.45), size: 24),
+              ],
             ),
           ),
         ),

@@ -7,6 +7,7 @@ import '../../adventure/screens/battle_screen.dart';
 import '../../adventure/widgets/pending_battle_dialog.dart';
 import '../../currency/provider/currency_provider.dart';
 import '../../auth/provider/auth_provider.dart';
+import '../../../core/widgets/press_bounce.dart';
 
 class PlanetDetailScreen extends StatefulWidget {
   final PlanetModel planet;
@@ -411,7 +412,7 @@ class _StagePage extends StatelessWidget {
 
               // 오른쪽: 버튼
               if (!isLocked)
-                GestureDetector(
+                PressBounce(style: PressStyles.wood, child: GestureDetector(
                   onTap: onTap,
                   child: Stack(
                     alignment: Alignment.center,
@@ -428,7 +429,7 @@ class _StagePage extends StatelessWidget {
                               fontSize: 14)),
                     ],
                   ),
-                )
+                ))
               else
                 Container(
                   padding: const EdgeInsets.symmetric(

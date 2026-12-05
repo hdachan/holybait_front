@@ -81,11 +81,13 @@ class RoutineRemoteDataSource {
 
   Future<WorkoutSaveResult> saveWorkout(
       int routineExerciseId,
-      List<Map<String, dynamic>> sets,
-      ) async {
+      List<Map<String, dynamic>> sets, {
+      bool tutorial = false, // 따라하기 저장 = 서버가 신발코인을 안 줌
+      }) async {
     final res = await _dio.post('/workouts', data: {
       'routineExerciseId': routineExerciseId,
       'sets': sets,
+      if (tutorial) 'tutorial': true,
     });
     return WorkoutSaveResult.fromJson(res.data);
   }

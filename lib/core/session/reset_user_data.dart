@@ -9,6 +9,7 @@ import '../../features/quest/provider/quest_provider.dart';
 import '../../features/routine/provider/routine_provider.dart';
 import '../../features/step/step_provider.dart';
 import '../push/push_service.dart';
+import '../../features/tutorial/routine_tutorial.dart';
 
 // 로그아웃·탈퇴·세션 종료 시 이전 계정의 화면 정보를 비움
 // (다음 계정이 로그인했을 때 이전 계정의 골드·캐릭터·탭 위치 등이 보이지 않게)
@@ -21,4 +22,5 @@ void resetUserData(BuildContext context) {
   context.read<PlanetProvider>().reset();
   context.read<QuestProvider>().reset();
   PushService.clear();
+  RoutineTutorial.instance.cancel(); // 진행 중이던 따라하기 끄기 (연습 루틴은 계정과 함께 남음)
 }

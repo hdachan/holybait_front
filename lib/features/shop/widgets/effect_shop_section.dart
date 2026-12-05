@@ -51,7 +51,7 @@ class _EffectShopSectionState extends State<EffectShopSection> {
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
           ..showSnackBar(const SnackBar(content: Text('구매는 곧 열릴 예정이에요!'), duration: Duration(seconds: 2)));
-        return false;
+        return true; // 상세 창을 닫아야 아래 안내(스낵바)가 보임
       },
     );
   }
