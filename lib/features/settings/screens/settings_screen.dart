@@ -8,6 +8,7 @@ import '../../step/step_provider.dart';
 import '../../../core/session/reset_user_data.dart';
 import '../../../core/constants/link_constants.dart';
 import '../../../core/push/push_service.dart';
+import '../../../core/widgets/n2.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -60,35 +61,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final user = auth.user;
     final marketingAgreed = auth.marketingAgreed;
 
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      appBar: AppBar(
-        backgroundColor: const Color(0xFF160d1f),
-        elevation: 0,
-        automaticallyImplyLeading: false,
-        title: const Text('설정',
-            style: TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 18,
-                color: Colors.white)),
-        centerTitle: true,
-      ),
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          Image.asset(
-            'assets/images/ui/home_background/home_bg.png',
-            fit: BoxFit.cover,
-          ),
-          ListView(
-            padding: const EdgeInsets.symmetric(vertical: 8),
+    return ColoredBox(
+      color: N2.bg,
+      child: SafeArea(
+        bottom: false,
+        child: ListView(
+            padding: const EdgeInsets.fromLTRB(18, 18, 18, 24),
             children: [
+              const Padding(
+                padding: EdgeInsets.only(bottom: 4),
+                child: Text('설정',
+                    style: TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.6,
+                        color: N2.ink)),
+              ),
               // ── 계정 정보 ──
               _SectionHeader(title: '계정 정보'),
               _Card(children: [
                 _InfoTile(label: '닉네임', value: user?.nickname ?? '-'),
                 _InfoTile(label: '이메일', value: user?.email ?? '-'),
-                _InfoTile(label: '로그인 방식', value: user?.provider ?? '-'),
+                _InfoTile(label: '로그인 방식', value: _providerName(user?.provider)),
                 _InfoTile(label: '가입일', value: _formatDate(user?.createdAt)),
               ]),
 
@@ -162,28 +156,30 @@ class _SettingsScreenState extends State<SettingsScreen> {
               // ── 계정 관리 ──
               _SectionHeader(title: '계정 관리'),
               _Card(children: [
-                ListTile(
-                  leading: const Icon(Icons.logout,
-                      color: Color(0xFFF4A259)),
-                  title: const Text('로그아웃',
-                      style: TextStyle(color: Colors.white)),
+                _ActionTile(
+                  icon: Icons.logout_rounded,
+                  label: '로그아웃',
                   onTap: () => _showLogoutDialog(context),
                 ),
-                ListTile(
-                  leading: const Icon(Icons.person_remove,
-                      color: Colors.redAccent),
-                  title: const Text('회원 탈퇴',
-                      style: TextStyle(color: Colors.redAccent)),
+                _ActionTile(
+                  icon: Icons.person_remove_outlined,
+                  label: '회원 탈퇴',
+                  color: N2.red,
                   onTap: () => _showWithdrawDialog(context),
                 ),
               ]),
 
-              const SizedBox(height: 24),
             ],
           ),
-        ],
       ),
     );
+  }
+
+  /// GOOGLE → Google
+  String _providerName(String? p) {
+    if (p == null || p.isEmpty) return '-';
+    final low = p.toLowerCase();
+    return low[0].toUpperCase() + low.substring(1);
   }
 
   void _showEditNicknameDialog(BuildContext context) {
@@ -195,21 +191,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setDialogState) => AlertDialog(
-          backgroundColor: const Color(0xFF1E1225),
+          backgroundColor: N2.creamLight,
           title: const Text('프로필 수정',
-              style: TextStyle(color: Colors.white)),
+              style: TextStyle(color: N2.ink, fontWeight: FontWeight.w700)),
           content: TextField(
             controller: controller,
             maxLength: 12,
-            style: const TextStyle(color: Colors.white),
+            style: const TextStyle(color: N2.ink),
             decoration: InputDecoration(
               labelText: '닉네임',
-              labelStyle: TextStyle(color: Colors.white.withOpacity(0.6)),
+              labelStyle: const TextStyle(color: N2.inkSub),
               hintText: '2~12자로 입력해주세요',
               hintStyle:
-              TextStyle(color: Colors.white.withOpacity(0.3)),
+              TextStyle(color: N2.inkSub.withOpacity(0.5)),
               filled: true,
-              fillColor: Colors.white.withOpacity(0.07),
+              fillColor: Colors.white,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(8),
                 borderSide: BorderSide.none,
@@ -224,12 +220,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   : () => Navigator.pop(dialogContext),
               child: Text('취소',
                   style:
-                  TextStyle(color: Colors.white.withOpacity(0.5))),
+                  TextStyle(color: N2.inkSub)),
             ),
             FilledButton(
               style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFFF4A259),
-                  foregroundColor: Colors.black),
+                  backgroundColor: N2.orange,
+                  foregroundColor: N2.ink),
               onPressed: isSaving
                   ? null
                   : () async {
@@ -255,8 +251,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         : (auth.errorMessage ??
                         '닉네임 변경에 실패했습니다.')),
                     backgroundColor: success
-                        ? const Color(0xFF4CAF50)
-                        : Colors.red,
+                        ? N2.green
+                        : N2.red,
                     behavior: SnackBarBehavior.floating,
                     shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(10)),
@@ -270,7 +266,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   width: 16,
                   height: 16,
                   child: CircularProgressIndicator(
-                      strokeWidth: 2, color: Colors.black))
+                      strokeWidth: 2, color: N2.ink))
                   : const Text('저장'),
             ),
           ],
@@ -293,9 +289,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     showDialog(
       context: context,
       builder: (_) => AlertDialog(
-        backgroundColor: const Color(0xFF1E1225),
+        backgroundColor: N2.creamLight,
         title: const Text('업데이트 내역',
-            style: TextStyle(color: Colors.white)),
+            style: TextStyle(color: N2.ink, fontWeight: FontWeight.w700)),
         content: const SingleChildScrollView(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -309,7 +305,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           TextButton(
             onPressed: () => Navigator.pop(context),
             child: const Text('닫기',
-                style: TextStyle(color: Color(0xFFF4A259))),
+                style: TextStyle(color: N2.ink, fontWeight: FontWeight.w700)),
           ),
         ],
       ),
@@ -320,17 +316,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
     showDialog(
       context: context,
       builder: (_) => AlertDialog(
-        backgroundColor: const Color(0xFF1E1225),
+        backgroundColor: N2.creamLight,
         title: const Text('로그아웃',
-            style: TextStyle(color: Colors.white)),
+            style: TextStyle(color: N2.ink, fontWeight: FontWeight.w700)),
         content: const Text('로그아웃 하시겠습니까?',
-            style: TextStyle(color: Colors.white70)),
+            style: TextStyle(color: N2.inkSub)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
             child: Text('취소',
                 style:
-                TextStyle(color: Colors.white.withOpacity(0.5))),
+                TextStyle(color: N2.inkSub)),
           ),
           TextButton(
             onPressed: () async {
@@ -344,7 +340,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               context.go('/login');
             },
             child: const Text('로그아웃',
-                style: TextStyle(color: Color(0xFFF4A259))),
+                style: TextStyle(color: N2.ink, fontWeight: FontWeight.w700)),
           ),
         ],
       ),
@@ -355,17 +351,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
     showDialog(
       context: context,
       builder: (_) => AlertDialog(
-        backgroundColor: const Color(0xFF1E1225),
+        backgroundColor: N2.creamLight,
         title: const Text('회원 탈퇴',
-            style: TextStyle(color: Colors.white)),
+            style: TextStyle(color: N2.ink, fontWeight: FontWeight.w700)),
         content: const Text('탈퇴하면 운동 기록, 캐릭터, 재화 등 모든 데이터가 삭제되며 복구할 수 없습니다.\n정말 탈퇴하시겠습니까?',
-            style: TextStyle(color: Colors.white70)),
+            style: TextStyle(color: N2.inkSub)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
             child: Text('취소',
                 style:
-                TextStyle(color: Colors.white.withOpacity(0.5))),
+                TextStyle(color: N2.inkSub)),
           ),
           TextButton(
             onPressed: () async {
@@ -384,7 +380,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               context.go('/login');
             },
             child: const Text('탈퇴',
-                style: TextStyle(color: Colors.redAccent)),
+                style: TextStyle(color: N2.red)),
           ),
         ],
       ),
@@ -400,20 +396,15 @@ class _SectionHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 20, 16, 8),
-      child: Text(
-        title,
-        style: TextStyle(
-          fontSize: 13,
-          fontWeight: FontWeight.bold,
-          color: Colors.white.withOpacity(0.4),
-        ),
-      ),
+      padding: const EdgeInsets.fromLTRB(2, 16, 2, 8),
+      child: Text(title,
+          style: const TextStyle(
+              fontSize: 13, fontWeight: FontWeight.w600, color: N2.inkSub)),
     );
   }
 }
 
-// ── 카드 컨테이너 ──
+// ── 카드 (시안 N2: 크림 + 1px 갈색 선, 줄 사이 옅은 선) ──
 class _Card extends StatelessWidget {
   final List<Widget> children;
   const _Card({required this.children});
@@ -421,28 +412,17 @@ class _Card extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16),
-      decoration: BoxDecoration(
-        color: const Color(0xFF0D0A1A).withOpacity(0.70),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFF8B5E3C).withOpacity(0.5), width: 1),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFFF4A259).withOpacity(0.08),
-            blurRadius: 12,
-            spreadRadius: 2,
-          ),
-        ],
-      ),
-      child: Column(
-        children: List.generate(children.length * 2 - 1, (i) {
-          if (i.isEven) return children[i ~/ 2];
-          return Divider(
-              height: 1,
-              indent: 16,
-              endIndent: 16,
-              color: Colors.white.withOpacity(0.06));
-        }),
+      clipBehavior: Clip.antiAlias,
+      decoration: N2.box(),
+      child: Material(
+        type: MaterialType.transparency,
+        child: Column(
+          children: List.generate(children.length * 2 - 1, (i) {
+            if (i.isEven) return children[i ~/ 2];
+            return const Divider(
+                height: 1.5, thickness: 1.5, color: Color(0xFFE6CFAB));
+          }),
+        ),
       ),
     );
   }
@@ -456,12 +436,27 @@ class _InfoTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
-      title: Text(label,
-          style: TextStyle(
-              fontSize: 14, color: Colors.white.withOpacity(0.4))),
-      trailing: Text(value,
-          style: const TextStyle(fontSize: 14, color: Colors.white)),
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 50),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Row(
+          children: [
+            Text(label,
+                style: const TextStyle(
+                    fontSize: 14, fontWeight: FontWeight.w500, color: N2.inkSub)),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(value,
+                  textAlign: TextAlign.right,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      fontSize: 14, fontWeight: FontWeight.w600, color: N2.ink)),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -471,27 +466,42 @@ class _ActionTile extends StatelessWidget {
   final IconData icon;
   final String label;
   final VoidCallback onTap;
+  final Color color;
 
   const _ActionTile({
     required this.icon,
     required this.label,
     required this.onTap,
+    this.color = N2.ink,
   });
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
-      leading: Icon(icon, color: Colors.white.withOpacity(0.5), size: 22),
-      title: Text(label,
-          style: const TextStyle(fontSize: 14, color: Colors.white)),
-      trailing: Icon(Icons.chevron_right,
-          color: const Color(0xFFF4A259).withOpacity(0.7), size: 20),
+    return InkWell(
       onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 50),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(
+            children: [
+              Icon(icon, size: 20, color: color == N2.ink ? N2.line : color),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(label,
+                    style: TextStyle(
+                        fontSize: 15, fontWeight: FontWeight.w600, color: color)),
+              ),
+              const Icon(Icons.chevron_right_rounded, size: 20, color: N2.inkSub),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
 
-// ── 토글 스위치 ──
+// ── 토글 스위치 (주황 알약 + 크림 동그라미) ──
 class _SwitchTile extends StatelessWidget {
   final IconData icon;
   final String label;
@@ -507,16 +517,47 @@ class _SwitchTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
-      leading: Icon(icon, color: Colors.white.withOpacity(0.5), size: 22),
-      title: Text(label,
-          style: const TextStyle(fontSize: 14, color: Colors.white)),
-      trailing: Switch(
-        value: value,
-        onChanged: onChanged,
-        activeColor: const Color(0xFFF4A259),
-      ),
+    return InkWell(
       onTap: () => onChanged(!value),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 50),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(
+            children: [
+              Icon(icon, size: 20, color: N2.line),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(label,
+                    style: const TextStyle(
+                        fontSize: 15, fontWeight: FontWeight.w600, color: N2.ink)),
+              ),
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                width: 48,
+                height: 28,
+                padding: const EdgeInsets.all(2),
+                alignment: value ? Alignment.centerRight : Alignment.centerLeft,
+                decoration: BoxDecoration(
+                  gradient: value ? N2.orangeGradient : null,
+                  color: value ? null : const Color(0xFFE3D3B8),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: N2.line),
+                ),
+                child: Container(
+                  width: 22,
+                  height: 22,
+                  decoration: BoxDecoration(
+                    gradient: N2.creamGradient,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: N2.line),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -538,11 +579,11 @@ class _UpdateHistoryItem extends StatelessWidget {
               style: const TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 14,
-                  color: Colors.white)),
+                  color: N2.ink)),
           const SizedBox(height: 2),
           Text(note,
               style: TextStyle(
-                  fontSize: 13, color: Colors.white.withOpacity(0.4))),
+                  fontSize: 13, color: N2.inkSub)),
         ],
       ),
     );

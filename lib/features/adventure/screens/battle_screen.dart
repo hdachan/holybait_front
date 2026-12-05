@@ -7,6 +7,7 @@ import '../battle_anim/battle_anim_config.dart';
 import '../battle_anim/battle_anim_player.dart';
 import '../provider/adventure_provider.dart';
 import '../../../data/models/adventure_model.dart';
+import '../../../core/widgets/n2.dart';
 import '../../currency/provider/currency_provider.dart';
 
 class BattleScreen extends StatefulWidget {
@@ -26,7 +27,6 @@ class _BattleScreenState extends State<BattleScreen>
   static const _playerEffectKey = 'fire_slash'; // 불꽃 베기
   // 몬스터 공격 이펙트: 서버가 준 몬스터별 값, 없거나 모르는 이름이면 발톱 3줄
   static const _defaultMonsterEffectKey = 'claw';
-  static const _background = Color(0xFF1A2A1A);
 
   late int _playerHp;
   late int _monsterHp;
@@ -497,6 +497,18 @@ class _BattleScreenState extends State<BattleScreen>
         default: return '🐻';
       }
     }();
+    // 작은 얼굴 그림: 홀리 = 시안 미어캣 얼굴, 몬스터 = 첫 프레임
+    final Widget? charIcon = activeChar?.imageKey == 'char_holy'
+        ? Image.asset('assets/images/n2/meerkat_face_scarf.png', width: 20)
+        : null;
+    final monsterAsset = _animConfig?.resolveMonster(battle.monsterImageKey);
+    final Widget? monsterIcon = monsterAsset == null
+        ? null
+        : Image.asset(
+            BattleAnimAsset.monsterPaths(monsterAsset.key, frames: monsterAsset.frames).first,
+            width: 18,
+            errorBuilder: (_, __, ___) => const Text('👾', style: TextStyle(fontSize: 14)),
+          );
 
     return PopScope(
       canPop: false,
@@ -534,9 +546,27 @@ class _BattleScreenState extends State<BattleScreen>
         Navigator.pop(context);
       },
       child: Scaffold(
-        backgroundColor: _background,
+        backgroundColor: N2.bg,
         body: Stack(
           children: [
+            // 밝은 원형 배경 (시안 N2 08)
+            const Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: RadialGradient(
+                    center: Alignment(0, -0.04),
+                    radius: 0.9,
+                    colors: [
+                      Color(0xFFFFFDF8),
+                      Color(0xFFF8F1E6),
+                      Color(0xFFF0E5D3),
+                      Color(0xFFE3D3B8)
+                    ],
+                    stops: [0, 0.45, 0.72, 1],
+                  ),
+                ),
+              ),
+            ),
             // 배틀 연출 (화면 전체, 몬스터는 가운데)
             Positioned.fill(
               child: _animConfig != null && _animFrames != null
@@ -545,20 +575,20 @@ class _BattleScreenState extends State<BattleScreen>
                       view: _animConfig!.views[BattleAnimController.idleView]!,
                       frames: _animFrames!,
                       controller: _anim,
-                      background: _background,
+                      background: Colors.transparent,
                     )
                   : Center(
                       child: _animLoading
-                          ? const CircularProgressIndicator()
+                          ? const CircularProgressIndicator(color: N2.ink)
                           : const Text('👾', style: TextStyle(fontSize: 90)),
                     ),
             ),
             SafeArea(
               child: Column(
                 children: [
-                  // HP 바
+                  // 위: 나 VS 몬스터
                   Padding(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.fromLTRB(14, 18, 14, 0),
                     child: Row(
                       children: [
                         Expanded(
@@ -579,32 +609,34 @@ class _BattleScreenState extends State<BattleScreen>
                                 child: _HpBar(
                                   name: activeChar?.characterName ?? '나',
                                   emoji: charEmoji,
+                                  icon: charIcon,
                                   currentHp: _playerHp,
                                   maxHp: battle.playerMaxHp,
                                   atk: battle.playerAtk,
                                   def: battle.playerDef,
-                                  color: Colors.blue,
+                                  color: const Color(0xFF5F8A30),
                                 ),
                               ),
                             ),
                           ),
                         ),
-                        const SizedBox(width: 12),
+                        const SizedBox(width: 8),
                         const Text('VS',
                             style: TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 14)),
-                        const SizedBox(width: 12),
+                                color: N2.line,
+                                fontWeight: FontWeight.w900,
+                                fontSize: 18)),
+                        const SizedBox(width: 8),
                         Expanded(
                           child: _HpBar(
                             name: battle.monsterName,
                             emoji: '👾',
+                            icon: monsterIcon,
                             currentHp: _monsterHp,
                             maxHp: battle.monsterHp,
                             atk: battle.monsterAtk,
                             def: battle.monsterDef,
-                            color: Colors.red,
+                            color: N2.red,
                             isMonster: true,
                           ),
                         ),
@@ -614,67 +646,53 @@ class _BattleScreenState extends State<BattleScreen>
 
                   const Spacer(),
 
-                  // 배틀 메시지
+                  // 배틀 메시지 (데미지 숫자는 빨간색)
                   Container(
                     width: double.infinity,
                     margin: const EdgeInsets.symmetric(horizontal: 16),
                     padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.5),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.1)),
-                    ),
-                    child: Text(
-                      _battleMessage(),
-                      style: const TextStyle(
-                          color: Colors.white, fontSize: 15),
-                      textAlign: TextAlign.center,
-                    ),
+                    decoration: N2.box(),
+                    child: _MessageText(_battleMessage()),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 12),
 
                   // 하단 버튼
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 18),
                     child: _isFinished
-                        ? ElevatedButton(
-                      onPressed: _isConfirming ? null : _confirm,
-                      style: ElevatedButton.styleFrom(
-                        minimumSize: const Size(double.infinity, 52),
-                        backgroundColor: battle.result == 'WIN'
-                            ? Colors.amber
-                            : Colors.red,
-                        foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12)),
-                      ),
-                      child: _isConfirming
-                          ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white))
-                          : Text(
-                          battle.result == 'WIN'
-                              ? '🎉 보상 받기'
-                              : '💀 결과 확인',
-                          style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold)),
-                    )
-                        : OutlinedButton(
-                      onPressed: null,
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(double.infinity, 52),
-                        backgroundColor: Colors.black.withValues(alpha: 0.3),
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12)),
-                      ),
-                      child: const Text('배틀 진행 중...',
-                          style: TextStyle(color: Colors.grey)),
-                    ),
+                        ? N2Button(
+                            label: battle.result == 'WIN' ? '🎉 보상 받기' : '💀 결과 확인',
+                            kind: battle.result == 'WIN'
+                                ? N2ButtonKind.orange
+                                : N2ButtonKind.dark,
+                            height: 54,
+                            onPressed: _isConfirming ? null : _confirm,
+                            child: _isConfirming
+                                ? SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: battle.result == 'WIN'
+                                            ? N2.ink
+                                            : N2.cream))
+                                : null,
+                          )
+                        : Container(
+                            height: 54,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFE2D3BC),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                  color: const Color(0xFFC9B596), width: 1.5),
+                            ),
+                            child: const Text('배틀 진행 중...',
+                                style: TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w900,
+                                    color: Color(0xFFA89176))),
+                          ),
                   ),
                 ],
               ),
@@ -686,10 +704,32 @@ class _BattleScreenState extends State<BattleScreen>
   }
 }
 
-// ── HP 바 ──
+/// 메시지: 'N 데미지' 부분만 빨갛게
+class _MessageText extends StatelessWidget {
+  final String text;
+  const _MessageText(this.text);
+
+  @override
+  Widget build(BuildContext context) {
+    const base = TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: N2.ink, height: 1.4);
+    final m = RegExp(r'\d+ 데미지').firstMatch(text);
+    if (m == null) return Text(text, style: base, textAlign: TextAlign.center);
+    return Text.rich(
+      TextSpan(style: base, children: [
+        TextSpan(text: text.substring(0, m.start)),
+        TextSpan(text: m.group(0), style: const TextStyle(color: N2.red)),
+        TextSpan(text: text.substring(m.end)),
+      ]),
+      textAlign: TextAlign.center,
+    );
+  }
+}
+
+// ── 체력 칸 (크림 카드: 이름 / 숫자 / 막대 / 공격·방어) ──
 class _HpBar extends StatelessWidget {
   final String name;
   final String emoji;
+  final Widget? icon;
   final int currentHp;
   final int maxHp;
   final int atk;
@@ -700,6 +740,7 @@ class _HpBar extends StatelessWidget {
   const _HpBar({
     required this.name,
     required this.emoji,
+    this.icon,
     required this.currentHp,
     required this.maxHp,
     required this.atk,
@@ -710,59 +751,69 @@ class _HpBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ratio = (currentHp / maxHp).clamp(0.0, 1.0);
-    final barColor = ratio > 0.5
-        ? color
-        : ratio > 0.25
-        ? Colors.orange
-        : Colors.red;
+    final ratio = maxHp <= 0 ? 0.0 : (currentHp / maxHp).clamp(0.0, 1.0);
 
     return Container(
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: Colors.black.withOpacity(0.4),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withOpacity(0.4)),
-      ),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 11),
+      decoration: N2.box(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Text(emoji, style: const TextStyle(fontSize: 14)),
-              const SizedBox(width: 4),
+              icon ?? Text(emoji, style: const TextStyle(fontSize: 14)),
+              const SizedBox(width: 6),
               Expanded(
                 child: Text(name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 12),
-                    overflow: TextOverflow.ellipsis),
+                        fontSize: 14, fontWeight: FontWeight.w900, color: N2.ink)),
               ),
             ],
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 5),
           Text('$currentHp / $maxHp',
-              style: TextStyle(color: color, fontSize: 11)),
-          const SizedBox(height: 4),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(3),
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: color)),
+          const SizedBox(height: 5),
+          Container(
+            height: 13,
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              color: N2.chip,
+              borderRadius: BorderRadius.circular(5),
+              border: Border.all(color: N2.line),
+            ),
             child: TweenAnimationBuilder<double>(
               tween: Tween(end: ratio),
               duration: const Duration(milliseconds: 250),
               curve: Curves.easeOut,
-              builder: (_, value, __) => LinearProgressIndicator(
-                value: value,
-                minHeight: 8,
-                backgroundColor: Colors.grey.withOpacity(0.3),
-                valueColor: AlwaysStoppedAnimation(barColor),
+              builder: (_, value, __) => Align(
+                alignment: Alignment.centerLeft,
+                child: FractionallySizedBox(
+                  widthFactor: value,
+                  heightFactor: 1,
+                  child: ColoredBox(color: color),
+                ),
               ),
             ),
           ),
           const SizedBox(height: 5),
-          Text('⚔️$atk  🛡️$def',
-              style:
-              const TextStyle(color: Colors.grey, fontSize: 10)),
+          Row(
+            children: [
+              Image.asset('assets/images/n2/icon_sword.png', width: 16, height: 16),
+              const SizedBox(width: 2),
+              Text('$atk',
+                  style: const TextStyle(
+                      fontSize: 12, fontWeight: FontWeight.w800, color: N2.inkSub)),
+              const SizedBox(width: 8),
+              Image.asset('assets/images/n2/icon_leaf_medal.png', width: 16, height: 16),
+              const SizedBox(width: 2),
+              Text('$def',
+                  style: const TextStyle(
+                      fontSize: 12, fontWeight: FontWeight.w800, color: N2.inkSub)),
+            ],
+          ),
         ],
       ),
     );

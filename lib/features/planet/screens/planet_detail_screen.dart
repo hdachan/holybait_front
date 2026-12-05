@@ -7,6 +7,7 @@ import '../../adventure/screens/battle_screen.dart';
 import '../../adventure/widgets/pending_battle_dialog.dart';
 import '../../currency/provider/currency_provider.dart';
 import '../../auth/provider/auth_provider.dart';
+import '../../../core/constants/feature_flags.dart';
 import '../../../core/widgets/press_bounce.dart';
 
 class PlanetDetailScreen extends StatefulWidget {
@@ -77,7 +78,8 @@ class _PlanetDetailScreenState extends State<PlanetDetailScreen> {
             itemBuilder: (_, i) {
               final stage = widget.planet.stages[i];
               final isLevelLocked = characterLevel < stage.minLevel;
-              final isStepsLocked = totalSteps < stage.requiredSteps;
+              final isStepsLocked =
+                  FeatureFlags.steps && totalSteps < stage.requiredSteps;
               final isLocked = isLevelLocked || isStepsLocked;
               final canAfford =
                   currency.shoeCoin >= stage.shoeCoinCost;
@@ -377,7 +379,7 @@ class _StagePage extends StatelessWidget {
                             ],
                           ),
                         ),
-                        if (stage.requiredSteps > 0) ...[
+                        if (FeatureFlags.steps && stage.requiredSteps > 0) ...[
                           const SizedBox(width: 8),
                           Container(
                             padding: const EdgeInsets.symmetric(

@@ -1,24 +1,38 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:provider/provider.dart';
 import '../../currency/provider/currency_provider.dart';
 import '../../adventure/provider/adventure_provider.dart';
 import '../../../data/models/adventure_model.dart';
 import '../../../core/network/api_client.dart';
 import '../../shop/screens/shop_screen.dart';
-import '../../../core/widgets/currency_badge.dart';
-import '../../../core/widgets/visible_frame_timer.dart';
 import '../../bag/screens/bag_screen.dart';
 import '../../quest/screens/quest_sheet.dart';
 import '../../quest/provider/quest_provider.dart';
 import '../../../core/widgets/press_bounce.dart';
+import '../../../core/widgets/n2.dart';
 
+/// 캐릭터 (2026-12-06 시안 N2)
+/// 레벨 깃발 + 경험치 막대 / 왼쪽 상점, 오른쪽 가방·퀘스트 / 캐릭터(누르면 통통 + 하트) /
+/// 착용하기 / 능력치 천 띠 / 슬롯
 class CharacterScreen extends StatefulWidget {
   const CharacterScreen({super.key});
 
   @override
   State<CharacterScreen> createState() => _CharacterScreenState();
+}
+
+/// 캐릭터 그림. 홀리(미어캣)는 시안 N2 그림 (사용자 결정 2026-12-06)
+String characterImagePath(String? key) {
+  switch (key) {
+    case 'char_holy':
+      return 'assets/images/n2/meerkat_idle.png';
+    case 'char_knight':
+      return 'assets/images/characters/knight/sprite_01-removebg-preview.png';
+    case 'char_dragon':
+      return 'assets/images/characters/dragon/frame_01-removebg-preview.png';
+    default:
+      return 'assets/images/characters/bear/sprite_01-removebg-preview.png';
+  }
 }
 
 class _CharacterScreenState extends State<CharacterScreen> {
@@ -40,50 +54,41 @@ class _CharacterScreenState extends State<CharacterScreen> {
     });
   }
 
-  Color _themeColor(String? key) {
-    switch (key) {
-      case 'char_dragon': return const Color(0xFFFF6B35);
-      case 'char_knight': return const Color(0xFF42A5F5);
-      default:            return const Color(0xFFE84545);
-    }
-  }
-
-  String _characterImagePath(String? key) {
-    switch (key) {
-      case 'char_holy':   return 'assets/images/characters/holy/char_holy.png';
-      case 'char_knight': return 'assets/images/characters/knight/sprite_01-removebg-preview.png';
-      case 'char_dragon': return 'assets/images/characters/dragon/frame_01-removebg-preview.png';
-      default:            return 'assets/images/characters/bear/sprite_01-removebg-preview.png';
-    }
+  void _snack(String text, {bool error = false}) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(text),
+      backgroundColor: error ? N2.red : N2.green,
+      behavior: SnackBarBehavior.floating,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      duration: const Duration(seconds: 2),
+    ));
   }
 
   Future<void> _onDeleteCharacter(CharacterStatModel stat) async {
     final adventure = context.read<AdventureProvider>();
     if (adventure.myCharacters.length <= 1) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('마지막 캐릭터는 삭제할 수 없습니다.'),
-        backgroundColor: Colors.red,
-      ));
+      _snack('마지막 캐릭터는 삭제할 수 없습니다.', error: true);
       return;
     }
 
     final confirm = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
-        backgroundColor: const Color(0xFF1E1225),
-        title: const Text('캐릭터 삭제', style: TextStyle(color: Colors.white)),
+        backgroundColor: N2.creamLight,
+        title: const Text('캐릭터 삭제',
+            style: TextStyle(color: N2.ink, fontWeight: FontWeight.w700)),
         content: Text(
             '${stat.characterName}을(를) 삭제하시겠습니까?\n삭제한 캐릭터는 복구할 수 없습니다.',
-            style: const TextStyle(color: Colors.white70)),
+            style: const TextStyle(color: N2.inkSub)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: Text('취소',
-                style: TextStyle(color: Colors.white.withOpacity(0.5))),
+            child: const Text('취소', style: TextStyle(color: N2.inkSub)),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('삭제', style: TextStyle(color: Colors.redAccent)),
+            child: const Text('삭제', style: TextStyle(color: N2.red)),
           ),
         ],
       ),
@@ -95,19 +100,9 @@ class _CharacterScreenState extends State<CharacterScreen> {
       await ApiClient.dio.delete('/adventures/character/${stat.statId}');
       await adventure.loadStages();
       setState(() => _currentPage = 0);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('캐릭터가 삭제되었습니다.'),
-          behavior: SnackBarBehavior.floating,
-        ));
-      }
+      if (mounted) _snack('캐릭터가 삭제되었습니다.');
     } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('캐릭터 삭제에 실패했습니다.'),
-          backgroundColor: Colors.red,
-        ));
-      }
+      if (mounted) _snack('캐릭터 삭제에 실패했습니다.', error: true);
     }
   }
 
@@ -116,15 +111,18 @@ class _CharacterScreenState extends State<CharacterScreen> {
     if (adventure.activeCharacter?.statId == statId) return;
     final ok = await adventure.selectCharacter(statId);
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(ok ? '캐릭터가 변경되었습니다.' : '캐릭터 변경에 실패했습니다. 잠시 후 다시 시도해주세요.'),
-        backgroundColor: ok ? const Color(0xFF4CAF50) : Colors.red,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-        duration: const Duration(seconds: 2),
-      ));
+      _snack(ok ? '캐릭터가 변경되었습니다.' : '캐릭터 변경에 실패했습니다. 잠시 후 다시 시도해주세요.',
+          error: !ok);
     }
+  }
+
+  void _openShop() {
+    Navigator.push(context, MaterialPageRoute(builder: (_) => const ShopScreen()))
+        .then((_) {
+      if (!mounted) return;
+      context.read<CurrencyProvider>().load();
+      context.read<AdventureProvider>().loadStages();
+    });
   }
 
   @override
@@ -134,267 +132,108 @@ class _CharacterScreenState extends State<CharacterScreen> {
     final currentStat = characters.isNotEmpty && _currentPage < characters.length
         ? characters[_currentPage]
         : null;
-    final color = _themeColor(currentStat?.imageKey);
-    return Scaffold(
-      backgroundColor: const Color(0xFF1a0f0a),
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        automaticallyImplyLeading: false,
-        leading: const CurrencyBadge(),
-        leadingWidth: 140,
-        title: const Text('캐릭터',
-            style: TextStyle(
-                fontWeight: FontWeight.bold, fontSize: 18, color: Colors.white)),
-        centerTitle: true,
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: TextButton.icon(
-              onPressed: () => Navigator.push(context,
-                  MaterialPageRoute(builder: (_) => const ShopScreen()))
-                  .then((_) {
-                if (!context.mounted) return;
-                context.read<CurrencyProvider>().load();
-                context.read<AdventureProvider>().loadStages();
-              }),
-              icon: const Text('🛒', style: TextStyle(fontSize: 16)),
-              label: const Text('상점',
-                  style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFFF4A259))),
-              style: TextButton.styleFrom(
-                backgroundColor: const Color(0xFFF4A259).withOpacity(0.12),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(20)),
-                padding:
-                const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              ),
-            ),
-          ),
-        ],
-      ),
-      body: SafeArea(
+    final hasQuest = context.watch<QuestProvider>().hasClaimable;
+
+    return DecoratedBox(
+      decoration: const BoxDecoration(gradient: N2.radialBg),
+      child: SafeArea(
         bottom: false,
-        child: LayoutBuilder(
-          builder: (context, outerConstraints) {
-            final width = outerConstraints.maxWidth.clamp(0.0, 500.0);
-            final height = width * (1500 / 1300);
-            final spriteSize = 200.0;
-            final charTop = height * 0.78 - spriteSize;
-
-            return Stack(
-              children: [
-                // ── 배경 + 캐릭터 ──
-                Center(
-                  child: SizedBox(
-                    width: width,
-                    height: height,
-                    child: adventure.isLoading
-                        ? const Center(
-                        child: CircularProgressIndicator(color: Colors.white))
-                        : characters.isEmpty
+        child: Column(
+          children: [
+            const N2Header(title: '캐릭터'),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
+                child: adventure.isLoading && characters.isEmpty
+                    ? const Center(child: CircularProgressIndicator(color: N2.ink))
+                    : currentStat == null
                         ? _buildError(adventure)
-                        : Stack(
-                      children: [
-                        Positioned.fill(
-                          child: _BackgroundAnimation(),
-                        ),
-                        Positioned(
-                          top: charTop,
-                          left: 0,
-                          right: 0,
-                          child: Center(
-                            child: Image.asset(
-                              _characterImagePath(currentStat?.imageKey),
-                              width: spriteSize,
-                              height: spriteSize,
-                              fit: BoxFit.contain,
-                              errorBuilder: (_, __, ___) =>
-                                  _CharacterPlaceholder(
-                                      color: color, size: spriteSize),
-                            ),
-                          ),
-                        ),
-
-                        // ── 가방 버튼 (퀘스트 버튼 위) ──
-                        Positioned(
-                          right: 12,
-                          top: height * 0.42 - 60,
-                          child: PressBounce(style: PressStyles.round, child: GestureDetector(
-                            onTap: () => Navigator.of(context).push(
-                                MaterialPageRoute(builder: (_) => const BagScreen())),
-                            child: Container(
-                              width: 48,
-                              height: 48,
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF1C0E04).withOpacity(0.85),
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                    color: const Color(0xFFEF7910), width: 1.5),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: const Color(0xFFEF7910).withOpacity(0.35),
-                                    blurRadius: 10,
-                                  ),
-                                ],
-                              ),
-                              child: const Center(
-                                child: Icon(Icons.backpack_rounded,
-                                    color: Color(0xFFEF7910), size: 26),
-                              ),
-                            ),
-                          )),
-                        ),
-
-                        // ── 퀘스트 버튼 (우측) ──
-                        Positioned(
-                          right: 12,
-                          top: height * 0.42,
-                          child: Consumer<QuestProvider>(
-                            builder: (context, questProvider, _) {
-                              final hasClaimable = questProvider.hasClaimable;
-                              return PressBounce(style: PressStyles.round, child: GestureDetector(
-                                onTap: () => showQuestSheet(context),
+                        : Column(
+                            children: [
+                              const SizedBox(height: 8),
+                              _LevelBar(stat: currentStat),
+                              const SizedBox(height: 16),
+                              // 캐릭터 무대
+                              Expanded(
                                 child: Stack(
-                                  clipBehavior: Clip.none,
                                   children: [
-                                    Container(
-                                      width: 48,
-                                      height: 48,
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFF1C0E04).withOpacity(0.85),
-                                        shape: BoxShape.circle,
-                                        border: Border.all(
-                                            color: const Color(0xFFEF7910), width: 1.5),
-                                        boxShadow: [
-                                          BoxShadow(
-                                            color: const Color(0xFFEF7910).withOpacity(0.35),
-                                            blurRadius: 10,
+                                    Positioned.fill(
+                                      child: Column(
+                                        mainAxisAlignment: MainAxisAlignment.end,
+                                        children: [
+                                          Flexible(
+                                            child: _TapCharacter(
+                                              key: ValueKey(currentStat.statId),
+                                              image: characterImagePath(
+                                                  currentStat.imageKey),
+                                            ),
+                                          ),
+                                          const SizedBox(height: 12),
+                                          _EquipButton(
+                                            stat: currentStat,
+                                            onTap: () => _onSelectCharacter(
+                                                currentStat.statId),
                                           ),
                                         ],
                                       ),
-                                      child: const Center(
-                                        child: Icon(Icons.assignment_rounded,
-                                            color: Color(0xFFEF7910), size: 26),
+                                    ),
+                                    // 왼쪽: 상점 (+ 착용 중이 아닌 캐릭터는 삭제)
+                                    Positioned(
+                                      left: 0,
+                                      top: 10,
+                                      child: Column(
+                                        children: [
+                                          _SideButton(
+                                              svg: N2.cartSvg, onTap: _openShop),
+                                          if (!currentStat.isActive) ...[
+                                            const SizedBox(height: 12),
+                                            _SideButton(
+                                              icon: Icons.delete_outline_rounded,
+                                              onTap: () =>
+                                                  _onDeleteCharacter(currentStat),
+                                            ),
+                                          ],
+                                        ],
                                       ),
                                     ),
-                                    if (hasClaimable)
-                                      Positioned(
-                                        top: -4,
-                                        right: -4,
-                                        child: Container(
-                                          width: 20,
-                                          height: 20,
-                                          decoration: BoxDecoration(
-                                            color: const Color(0xFFE53935),
-                                            shape: BoxShape.circle,
-                                            border: Border.all(
-                                                color: const Color(0xFF1C0E04), width: 2),
+                                    // 오른쪽: 가방, 퀘스트
+                                    Positioned(
+                                      right: 0,
+                                      top: 10,
+                                      child: Column(
+                                        children: [
+                                          _SideButton(
+                                            svg: N2.bagSvg,
+                                            onTap: () => Navigator.of(context).push(
+                                                MaterialPageRoute(
+                                                    builder: (_) =>
+                                                        const BagScreen())),
                                           ),
-                                          child: const Center(
-                                            child: Text('!',
-                                                style: TextStyle(
-                                                    color: Colors.white,
-                                                    fontSize: 12,
-                                                    fontWeight: FontWeight.bold)),
+                                          const SizedBox(height: 12),
+                                          _SideButton(
+                                            svg: N2.questSvg,
+                                            badge: hasQuest,
+                                            onTap: () => showQuestSheet(context),
                                           ),
-                                        ),
+                                        ],
                                       ),
+                                    ),
                                   ],
                                 ),
-                              ));
-                            },
+                              ),
+                              const SizedBox(height: 12),
+                              _StatsStrip(stat: currentStat),
+                              const SizedBox(height: 12),
+                              _Slots(
+                                characters: characters,
+                                currentIndex: _currentPage,
+                                onTap: (i) => setState(() => _currentPage = i),
+                              ),
+                            ],
                           ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-
-                // ── 레벨바 (상단 고정) ──
-                if (currentStat != null)
-                  Positioned(
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        // 레벨 바
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
-                          child: Center(
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 500),
-                              child: _LevelBar(stat: currentStat),
-                            ),
-                          ),
-                        ),
-                        // 삭제 버튼 (레벨바 아래 오른쪽)
-                        if (!currentStat.isActive)
-                          Padding(
-                            padding: const EdgeInsets.only(right: 20),
-                            child: IconButton(
-                              onPressed: () => _onDeleteCharacter(currentStat),
-                              icon: const Icon(Icons.delete_outline,
-                                  color: Colors.redAccent, size: 18),
-                              padding: const EdgeInsets.all(2),
-                              constraints: const BoxConstraints(),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-
-                // ── 하단 UI ──
-                Positioned(
-                  bottom: 0,
-                  left: 0,
-                  right: 0,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      // 착용 버튼
-                      if (currentStat != null)
-                        _EquipButton(
-                          stat: currentStat,
-                          color: color,
-                          onTap: () => _onSelectCharacter(currentStat.statId),
-                        ),
-
-                      const SizedBox(height: 6),
-
-                      // 스탯 판넬 (하단)
-                      if (currentStat != null)
-                        Center(
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: _StatsPanel(stat: currentStat),
-                          ),
-                        ),
-
-                      const SizedBox(height: 4),
-
-                      // 하단 슬롯
-                      _BottomSlots(
-                        characters: characters,
-                        currentIndex: _currentPage,
-                        totalSlots: adventure.slotCount,
-                        thumbAsset: _characterImagePath,
-                        themeColor: _themeColor,
-                        onTap: (i) => setState(() => _currentPage = i),
-                      ),
-
-                      const SizedBox(height: 8),
-                    ],
-                  ),
-                ),
-              ],
-            );
-          },
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -405,16 +244,14 @@ class _CharacterScreenState extends State<CharacterScreen> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.error_outline,
-              color: Colors.white.withOpacity(0.3), size: 40),
+          const Icon(Icons.error_outline, color: N2.inkSub, size: 40),
           const SizedBox(height: 12),
-          Text('캐릭터 정보를 불러올 수 없습니다.',
-              style: TextStyle(color: Colors.white.withOpacity(0.4))),
+          const Text('캐릭터 정보를 불러올 수 없습니다.',
+              style: TextStyle(color: N2.inkSub)),
           TextButton.icon(
             onPressed: () => adventure.loadStages(),
-            icon: Icon(Icons.refresh, color: Colors.white.withOpacity(0.5)),
-            label: Text('다시 시도',
-                style: TextStyle(color: Colors.white.withOpacity(0.5))),
+            icon: const Icon(Icons.refresh, color: N2.ink),
+            label: const Text('다시 시도', style: TextStyle(color: N2.ink)),
           ),
         ],
       ),
@@ -422,495 +259,101 @@ class _CharacterScreenState extends State<CharacterScreen> {
   }
 }
 
-// ── 배경 애니메이션 (랜턴 깜빡임) ──
-class _BackgroundAnimation extends StatefulWidget {
-  @override
-  State<_BackgroundAnimation> createState() => _BackgroundAnimationState();
-}
-
-class _BackgroundAnimationState extends State<_BackgroundAnimation>
-    with VisibleFrameTimer {
-  static const _basePath = 'assets/images/ui/Characte_background/BG_Burrow_Character_';
-
-  int _frame = 2;
-  bool _ascending = true;
-
-  @override
-  Duration get frameDuration => const Duration(milliseconds: 182);
-
-  @override
-  void onFrame() {
-    if (_ascending) {
-      _frame++;
-      if (_frame >= 13) _ascending = false;
-    } else {
-      _frame--;
-      if (_frame <= 2) _ascending = true;
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final frameNum = _frame.toString().padLeft(2, '0');
-    return Image.asset(
-      '${_basePath}$frameNum.png',
-      fit: BoxFit.cover,
-      alignment: const Alignment(0, 0.5),
-      gaplessPlayback: true,
-    );
-  }
-}
-class _StatsPanel extends StatelessWidget {
-  final CharacterStatModel stat;
-  const _StatsPanel({required this.stat});
-
-  static const double _panelHeight = 50.0;
-  static const double _cornerWidthLeft = 27.0;
-  static const double _cornerWidthRight = 27.0;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: _panelHeight,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Image.asset('assets/images/ui/stats_frame_left.png',
-              width: _cornerWidthLeft, height: _panelHeight, fit: BoxFit.fill),
-          Container(
-            height: _panelHeight,
-            decoration: BoxDecoration(
-              image: DecorationImage(
-                image: AssetImage('assets/images/ui/stats_frame_center.png'),
-                fit: BoxFit.fill,
-              ),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 2),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _StatItem(
-                    iconPath: 'assets/images/ui/icon_hp.png',
-                    fallbackIcon: Icons.favorite,
-                    iconColor: const Color(0xFFE53935),
-                    tooltip: '체력',
-                    value: '${stat.hp}',
-                    paddingLeft: 0,
-                    paddingRight: 20,
-                  ),
-                  _Divider(),
-                  _StatItem(
-                    iconPath: 'assets/images/ui/icon_attack.png',
-                    fallbackIcon: Icons.sports_martial_arts,
-                    iconColor: const Color(0xFFFF6B35),
-                    tooltip: '공격력',
-                    value: '${stat.atk}',
-                    paddingLeft: 20,
-                    paddingRight: 20,
-                  ),
-                  _Divider(),
-                  _StatItem(
-                    iconPath: 'assets/images/ui/icon_defense.png',
-                    fallbackIcon: Icons.shield,
-                    iconColor: const Color(0xFF1565C0),
-                    tooltip: '방어력',
-                    value: '${stat.def}',
-                    paddingLeft: 20,
-                    paddingRight: 20,
-                  ),
-                  _Divider(),
-                  _StatItem(
-                    iconPath: 'assets/images/ui/icon_double.png',
-                    fallbackIcon: Icons.flash_on,
-                    iconColor: const Color(0xFFFFA000),
-                    tooltip: '더블어택',
-                    value: stat.doubleAttackChance == null
-                        ? '-'
-                        : '${(stat.doubleAttackChance! * 100).round()}%',
-                    paddingLeft: 20,
-                    paddingRight: 0,
-                  ),
-                ],
-              ),
-            ),
-          ),
-          Image.asset('assets/images/ui/stats_frame_right.png',
-              width: _cornerWidthRight, height: _panelHeight, fit: BoxFit.fill),
-        ],
-      ),
-    );
-  }
-}
-
-class _StatItem extends StatelessWidget {
-  final String iconPath;
-  final IconData fallbackIcon;
-  final Color iconColor;
-  final String tooltip;
-  final String value;
-  final double paddingLeft;
-  final double paddingRight;
-
-  const _StatItem({
-    required this.iconPath,
-    required this.fallbackIcon,
-    required this.iconColor,
-    required this.tooltip,
-    required this.value,
-    this.paddingLeft = 6,
-    this.paddingRight = 6,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: () {
-        final overlay = Overlay.of(context);
-        final renderBox = context.findRenderObject() as RenderBox;
-        final offset = renderBox.localToGlobal(Offset.zero);
-        late OverlayEntry entry;
-        entry = OverlayEntry(
-          builder: (_) => Positioned(
-            left: offset.dx - 10,
-            top: offset.dy - 36,
-            child: Material(
-              color: Colors.transparent,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(
-                  color: Colors.black.withOpacity(0.8),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(tooltip,
-                    style: const TextStyle(color: Colors.white, fontSize: 11)),
-              ),
-            ),
-          ),
-        );
-        overlay.insert(entry);
-        Future.delayed(const Duration(seconds: 2), entry.remove);
-      },
-      child: Padding(
-        padding: EdgeInsets.only(left: paddingLeft, right: paddingRight),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Image.asset(
-              iconPath,
-              width: 22,
-              height: 22,
-              errorBuilder: (_, __, ___) =>
-                  Icon(fallbackIcon, size: 20, color: iconColor),
-            ),
-            const SizedBox(width: 4),
-            Text(
-              value,
-              style: TextStyle(
-                fontSize: 12,
-                color: Colors.white,
-                fontWeight: FontWeight.bold,
-                shadows: [
-                  Shadow(color: Colors.black, blurRadius: 0, offset: const Offset(-1, -1)),
-                  Shadow(color: Colors.black, blurRadius: 0, offset: const Offset(1, -1)),
-                  Shadow(color: Colors.black, blurRadius: 0, offset: const Offset(-1, 1)),
-                  Shadow(color: Colors.black, blurRadius: 0, offset: const Offset(1, 1)),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _Divider extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 1,
-      height: 50,
-      color: const Color(0xFF8D6E63).withOpacity(0.4),
-    );
-  }
-}
-
-// ── 착용 버튼 ──
-class _EquipButton extends StatefulWidget {
-  final CharacterStatModel stat;
-  final Color color;
-  final VoidCallback onTap;
-
-  const _EquipButton(
-      {required this.stat, required this.color, required this.onTap});
-
-  @override
-  State<_EquipButton> createState() => _EquipButtonState();
-}
-
-class _EquipButtonState extends State<_EquipButton> {
-  @override
-  Widget build(BuildContext context) {
-    if (widget.stat.isActive) {
-      return Stack(
-        alignment: Alignment.center,
-        children: [
-          SvgPicture.asset(
-            'assets/images/ui/select_ui.svg',
-            width: 120,
-            height: 30,
-          ),
-          const Padding(
-            padding: EdgeInsets.only(left: 24), // 버튼 그림 왼쪽 아이콘 비키기
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.check_circle_outline,
-                    size: 14, color: Color(0xFF4CAF50)),
-                SizedBox(width: 6),
-                Text('착용 중',
-                    style: TextStyle(
-                        color: Color(0xFF4CAF50),
-                        fontWeight: FontWeight.bold,
-                        fontSize: 13)),
-              ],
-            ),
-          ),
-        ],
-      );
-    }
-
-    // 눌림 효과: 나무 판 버튼 (예전 0.92배 줄어들기를 바꿈)
-    return PressBounce(
-      style: PressStyles.wood,
-      child: GestureDetector(
-        onTap: widget.onTap,
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            SvgPicture.asset(
-              'assets/images/ui/select_ui.svg',
-              width: 120,
-              height: 30,
-            ),
-            // 버튼 그림 왼쪽에 동그란 아이콘이 있어서 글씨를 오른쪽으로 비켜 둠
-            const Padding(
-              padding: EdgeInsets.only(left: 24),
-              child: Text(
-                '착용하기',
-                style: TextStyle(
-                  color: Color(0xFF3E2723),
-                  fontWeight: FontWeight.bold,
-                  fontSize: 15,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ── 플레이스홀더 ──
-class _CharacterPlaceholder extends StatelessWidget {
-  final Color color;
-  final double size;
-  const _CharacterPlaceholder({required this.color, required this.size});
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: size,
-      height: size,
-      child: Center(
-        child: Container(
-          width: size * 0.7,
-          height: size * 0.7,
-          decoration: BoxDecoration(
-            color: color.withOpacity(0.08),
-            shape: BoxShape.circle,
-            border: Border.all(color: color.withOpacity(0.2), width: 2),
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.person_outline,
-                  size: size * 0.3, color: color.withOpacity(0.4)),
-              const SizedBox(height: 4),
-              Text('준비 중',
-                  style:
-                  TextStyle(fontSize: 12, color: color.withOpacity(0.4))),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// ── 레벨 바 ──
+// ── 레벨: 초록 깃발 + 경험치 막대 (누르면 숫자) ──
 class _LevelBar extends StatelessWidget {
   final CharacterStatModel stat;
   const _LevelBar({required this.stat});
 
   @override
   Widget build(BuildContext context) {
-    const double barHeight = 66.0;
-    // level_badge 비율: 175:133 = 1.316
-    const double badgeW = barHeight * 1.316;
-
     return SizedBox(
-      height: barHeight,
+      height: 46,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          // 나무 배경 판넬
           Positioned.fill(
-            child: Image.asset(
-              'assets/images/ui/level_bar_bg.png',
-              fit: BoxFit.fill,
-            ),
-          ),
-
-          // 경험치 바 (고정 크기)
-          Positioned(
-            left: badgeW + 12,
-            right: 100,
-            top: 0,
-            bottom: 0,
-            child: Center(
-              child: GestureDetector(
-                onTap: () {
-                  final overlay = Overlay.of(context);
-                  final renderBox = context.findRenderObject() as RenderBox;
-                  final offset = renderBox.localToGlobal(Offset.zero);
-                  late OverlayEntry entry;
-                  entry = OverlayEntry(
-                    builder: (_) => Positioned(
-                      left: offset.dx,
-                      top: offset.dy - 32,
-                      child: Material(
-                        color: Colors.transparent,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withOpacity(0.8),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            '${stat.exp} / ${stat.requiredExp}',
-                            style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(78, 0, 14, 0),
+              alignment: Alignment.center,
+              decoration: N2.box(
+                radius: 10,
+                gradient: const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0xFFF0C88E), Color(0xFFE2B073), Color(0xFFD7A263)],
+                  stops: [0, 0.55, 1],
+                ),
+              ),
+              child: Tooltip(
+                message: '${stat.exp} / ${stat.requiredExp}',
+                triggerMode: TooltipTriggerMode.tap,
+                child: Container(
+                  height: 24,
+                  padding: const EdgeInsets.all(2),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF4A3020),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: N2.line, width: 0.75),
+                  ),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: FractionallySizedBox(
+                      widthFactor: stat.expProgress,
+                      heightFactor: 1,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(6),
+                          gradient: const LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              Color(0xFF9BD25C),
+                              Color(0xFF6FAF3A),
+                              Color(0xFF5F8A30)
+                            ],
+                            stops: [0, 0.5, 1],
                           ),
                         ),
                       ),
                     ),
-                  );
-                  overlay.insert(entry);
-                  Future.delayed(const Duration(seconds: 2), entry.remove);
-                },
-                child: SizedBox(
-                  width: 240,
-                  height: 14,
-                  child: Stack(
-                    children: [
-                      // 배경
-                      Positioned.fill(
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF6B4C2A),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(
-                              color: const Color(0xFF3D2000),
-                              width: 5.0,
-                            ),
-                            boxShadow: const [
-                              BoxShadow(
-                                color: Color(0xFF3D2000),
-                                spreadRadius: 5,
-                                blurRadius: 0,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      // fill
-                      Positioned.fill(
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(10),
-                          child: FractionallySizedBox(
-                            alignment: Alignment.centerLeft,
-                            widthFactor: stat.expProgress,
-                            child: Container(
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(10),
-                                gradient: const LinearGradient(
-                                  begin: Alignment.topCenter,
-                                  end: Alignment.bottomCenter,
-                                  colors: [
-                                    Color(0xFF6EE060),
-                                    Color(0xFF3AAD2E),
-                                    Color(0xFF2D8A24),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      // 하이라이트
-                      Positioned(
-                        left: 4, right: 4, top: 2,
-                        height: 6,
-                        child: FractionallySizedBox(
-                          alignment: Alignment.centerLeft,
-                          widthFactor: stat.expProgress,
-                          child: Container(
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(4),
-                              color: Colors.white.withOpacity(0.3),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
                   ),
                 ),
               ),
             ),
           ),
-
-          // 레벨 배지 (왼쪽 밖으로 살짝)
           Positioned(
-            left: 0,
-            top: -6,
+            left: 10,
+            top: -1,
             child: SizedBox(
-              width: badgeW,
-              height: barHeight + 12,
+              width: 58,
+              height: 62,
               child: Stack(
-                alignment: Alignment.center,
                 children: [
-                  Image.asset(
-                    'assets/images/ui/level_badge.png',
-                    fit: BoxFit.contain,
-                  ),
-                  Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Text('LV',
-                          style: TextStyle(
-                              fontSize: 9,
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold,
-                              height: 1)),
-                      Text('${stat.level}',
-                          style: const TextStyle(
-                              fontSize: 20,
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold,
-                              height: 1)),
-                    ],
+                  SvgFlag.flag,
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    top: 5,
+                    height: 44,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Text('LV',
+                            style: TextStyle(
+                                fontSize: 9,
+                                height: 1,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.5,
+                                color: Color(0xFFFFF6E8))),
+                        const SizedBox(height: 1),
+                        Text('${stat.level}',
+                            style: const TextStyle(
+                                fontSize: 20,
+                                height: 1,
+                                fontWeight: FontWeight.w900,
+                                color: Color(0xFFFFF6E8))),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -922,23 +365,486 @@ class _LevelBar extends StatelessWidget {
   }
 }
 
-// ── 하단 슬롯 ──
-class _BottomSlots extends StatelessWidget {
+class SvgFlag {
+  static final flag = N2.svg(N2.levelFlagSvg, 58);
+}
+
+// ── 48×48 크림 버튼 (상점·가방·퀘스트) ──
+class _SideButton extends StatelessWidget {
+  final String? svg;
+  final IconData? icon;
+  final bool badge;
+  final VoidCallback onTap;
+  const _SideButton({this.svg, this.icon, this.badge = false, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return PressBounce(
+      style: PressStyles.round,
+      child: GestureDetector(
+        onTap: onTap,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Container(
+              width: 48,
+              height: 48,
+              alignment: Alignment.center,
+              decoration: N2.box(radius: 14),
+              child: svg != null
+                  ? N2.svg(svg!, 22)
+                  : Icon(icon, size: 22, color: N2.line),
+            ),
+            if (badge)
+              Positioned(
+                top: -6,
+                right: -6,
+                child: Container(
+                  width: 18,
+                  height: 18,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: N2.red,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: N2.line, width: 1),
+                  ),
+                  child: const Text('!',
+                      style: TextStyle(
+                          fontSize: 10,
+                          height: 1,
+                          fontWeight: FontWeight.w900,
+                          color: Colors.white)),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ── 캐릭터: 누르면 통통 튀고 하트가 뜸 (시안 HTML 동작) ──
+class _TapCharacter extends StatefulWidget {
+  final String image;
+  const _TapCharacter({super.key, required this.image});
+
+  @override
+  State<_TapCharacter> createState() => _TapCharacterState();
+}
+
+class _TapCharacterState extends State<_TapCharacter>
+    with TickerProviderStateMixin {
+  late final AnimationController _boing = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 500));
+  late final AnimationController _heart = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 900));
+  // 숨쉬기 (살짝 위아래)
+  late final AnimationController _breath = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 2400))
+    ..repeat(reverse: true);
+
+  // 눌렸다(0.88) → 늘어나며 튀어오름(1.08) → 제자리
+  static final _squash = TweenSequence<double>([
+    TweenSequenceItem(tween: Tween(begin: 1.0, end: 0.88), weight: 20),
+    TweenSequenceItem(tween: Tween(begin: 0.88, end: 1.08), weight: 30),
+    TweenSequenceItem(tween: Tween(begin: 1.08, end: 1.0), weight: 50),
+  ]);
+  static final _jump = TweenSequence<double>([
+    TweenSequenceItem(tween: ConstantTween(0.0), weight: 20),
+    TweenSequenceItem(
+        tween: Tween(begin: 0.0, end: -24.0).chain(CurveTween(curve: Curves.easeOut)),
+        weight: 30),
+    TweenSequenceItem(
+        tween: Tween(begin: -24.0, end: 0.0).chain(CurveTween(curve: Curves.bounceOut)),
+        weight: 50),
+  ]);
+
+  @override
+  void dispose() {
+    _boing.dispose();
+    _heart.dispose();
+    _breath.dispose();
+    super.dispose();
+  }
+
+  void _tap() {
+    _boing.forward(from: 0);
+    _heart.forward(from: 0);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: _tap,
+      child: LayoutBuilder(builder: (context, c) {
+        final h = c.maxHeight.isFinite ? c.maxHeight.clamp(80.0, 192.0) : 192.0;
+        return SizedBox(
+          height: h + 6,
+          child: Stack(
+            clipBehavior: Clip.none,
+            alignment: Alignment.bottomCenter,
+            children: [
+              // 발밑 그림자
+              Positioned(
+                bottom: 0,
+                child: Container(
+                  width: 120,
+                  height: 18,
+                  decoration: BoxDecoration(
+                    color: N2.line.withOpacity(0.18),
+                    borderRadius: const BorderRadius.all(Radius.elliptical(60, 9)),
+                  ),
+                ),
+              ),
+              Positioned(
+                bottom: 5,
+                child: AnimatedBuilder(
+                  animation: Listenable.merge([_boing, _breath]),
+                  builder: (_, child) {
+                    final t = _boing.value;
+                    final squash = _squash.transform(t);
+                    final jump = _jump.transform(t);
+                    final breathe = 1 + 0.015 * _breath.value;
+                    return Transform.translate(
+                      offset: Offset(0, jump),
+                      child: Transform.scale(
+                        alignment: Alignment.bottomCenter,
+                        scaleX: 2 - squash,
+                        scaleY: squash * breathe,
+                        child: child,
+                      ),
+                    );
+                  },
+                  child: Image.asset(
+                    widget.image,
+                    height: h,
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, __, ___) => SizedBox(
+                      height: h,
+                      child: const Center(
+                        child: Text('준비 중', style: TextStyle(color: N2.inkSub)),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              // 하트
+              AnimatedBuilder(
+                animation: _heart,
+                builder: (_, __) {
+                  final v = _heart.value;
+                  if (v == 0 || v == 1) return const SizedBox.shrink();
+                  return Positioned(
+                    bottom: h * 0.75 + 40 * v,
+                    right: 0,
+                    left: 70,
+                    child: Opacity(
+                      opacity: (1 - v).clamp(0.0, 1.0),
+                      child: Transform.scale(
+                        scale: 0.6 + 0.6 * Curves.easeOut.transform(v.clamp(0, 0.4) / 0.4),
+                        child: N2.svg(
+                            '<svg viewBox="0 0 24 24"><path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z" fill="#E5484D" stroke="#5A3A20" stroke-width="1.5" stroke-linejoin="round"/></svg>',
+                            30),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
+        );
+      }),
+    );
+  }
+}
+
+// ── 착용하기 (진한 버튼) ──
+class _EquipButton extends StatelessWidget {
+  final CharacterStatModel stat;
+  final VoidCallback onTap;
+  const _EquipButton({required this.stat, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final active = stat.isActive;
+    final button = Container(
+      height: 46,
+      padding: const EdgeInsets.symmetric(horizontal: 22),
+      decoration: N2.box(gradient: N2.darkGradient, radius: 14),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          active
+              ? const Icon(Icons.check_circle_outline_rounded,
+                  size: 18, color: Color(0xFF9BD25C))
+              : N2.svg(N2.compassLineSvg, 18),
+          const SizedBox(width: 8),
+          Text(active ? '착용 중' : '착용하기',
+              style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w900,
+                  color: active ? const Color(0xFF9BD25C) : N2.cream)),
+        ],
+      ),
+    );
+    if (active) return button;
+    return PressBounce(
+      style: PressStyles.wood,
+      child: GestureDetector(onTap: onTap, child: button),
+    );
+  }
+}
+
+// ── 능력치: 햇빛에 바랜 천 띠 ──
+class _StatsStrip extends StatelessWidget {
+  final CharacterStatModel stat;
+  const _StatsStrip({required this.stat});
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 52,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned.fill(
+            child: Container(
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0xFFF4E8CF), Color(0xFFEADBBC)],
+                ),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: N2.line),
+                boxShadow: const [
+                  BoxShadow(color: Color(0x4D5A3A20), offset: Offset(0, 2)),
+                ],
+              ),
+              child: CustomPaint(painter: _DashedInner()),
+            ),
+          ),
+          // 테이프 조각
+          Positioned(
+            top: -6,
+            right: 14,
+            child: Transform.rotate(
+              angle: 0.12,
+              child: Container(
+                width: 30,
+                height: 17,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFB0A67D),
+                  borderRadius: BorderRadius.circular(2),
+                  border: Border.all(color: N2.line.withOpacity(0.7)),
+                  boxShadow: const [
+                    BoxShadow(color: Color(0x405A3A20), offset: Offset(0, 1)),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          Positioned.fill(
+            child: Row(
+              children: [
+                _stat('assets/images/n2/heart.png', '체력', '${stat.hp}'),
+                _stat('assets/images/n2/icon_sword.png', '공격력', '${stat.atk}'),
+                _stat('assets/images/n2/icon_leaf_medal.png', '방어력', '${stat.def}'),
+                _stat(
+                    'assets/images/n2/icon_battle_swords.png',
+                    '더블어택',
+                    stat.doubleAttackChance == null
+                        ? '-'
+                        : '${(stat.doubleAttackChance! * 100).round()}%'),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _stat(String icon, String name, String value) => Expanded(
+        child: Tooltip(
+          message: name,
+          triggerMode: TooltipTriggerMode.tap,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Image.asset(icon, width: 26, height: 26, fit: BoxFit.contain),
+              const SizedBox(width: 6),
+              Text(value,
+                  style: const TextStyle(
+                      fontSize: 15, fontWeight: FontWeight.w900, color: N2.ink)),
+            ],
+          ),
+        ),
+      );
+}
+
+/// 안쪽 점선 테두리 (천 바느질 느낌)
+class _DashedInner extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = N2.line.withOpacity(0.85)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5;
+    final r = RRect.fromRectAndRadius(
+        (Offset.zero & size).deflate(2.75), const Radius.circular(9));
+    for (final m in (Path()..addRRect(r)).computeMetrics()) {
+      for (double d = 0; d < m.length; d += 7) {
+        canvas.drawPath(m.extractPath(d, (d + 4).clamp(0, m.length)), paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+/// 점선 테두리 칸 (빈 슬롯)
+class _DashedBox extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = const Color(0xFFCDB892)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2;
+    final r = RRect.fromRectAndRadius(
+        (Offset.zero & size).deflate(1), const Radius.circular(12));
+    for (final m in (Path()..addRRect(r)).computeMetrics()) {
+      for (double d = 0; d < m.length; d += 9) {
+        canvas.drawPath(m.extractPath(d, (d + 5).clamp(0, m.length)), paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+// ── 슬롯 (한 줄에 5칸, 넘으면 옆으로 밀기) ──
+class _Slots extends StatelessWidget {
   final List<CharacterStatModel> characters;
   final int currentIndex;
-  final int totalSlots;
-  final String Function(String?) thumbAsset;
-  final Color Function(String?) themeColor;
   final void Function(int) onTap;
 
-  const _BottomSlots({
+  const _Slots({
     required this.characters,
     required this.currentIndex,
-    required this.totalSlots,
-    required this.thumbAsset,
-    required this.themeColor,
     required this.onTap,
   });
+
+  @override
+  Widget build(BuildContext context) {
+    final adventure = context.watch<AdventureProvider>();
+    // 가진 슬롯 + (최대가 아니면) 살 수 있는 칸 1개
+    final displayCount =
+        adventure.slotCount < 10 ? adventure.slotCount + 1 : adventure.slotCount;
+
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: N2.chip,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: LayoutBuilder(builder: (context, c) {
+        const gap = 8.0;
+        final w = (c.maxWidth - gap * 4) / 5;
+        final h = w * 4 / 3;
+        return SizedBox(
+          height: h + 2,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            clipBehavior: Clip.none,
+            itemCount: displayCount,
+            separatorBuilder: (_, __) => const SizedBox(width: gap),
+            itemBuilder: (context, i) {
+              final hasChar = i < characters.length;
+              if (!hasChar) {
+                final purchasable = i == adventure.slotCount;
+                return GestureDetector(
+                  onTap: purchasable
+                      ? () => _showExpandDialog(context, adventure)
+                      : null,
+                  child: CustomPaint(
+                    painter: _DashedBox(),
+                    child: SizedBox(
+                      width: w,
+                      height: h,
+                      child: purchasable
+                          ? const Icon(Icons.add_rounded,
+                              size: 22, color: N2.inkSub)
+                          : null,
+                    ),
+                  ),
+                );
+              }
+              final ch = characters[i];
+              final selected = i == currentIndex;
+              return PressBounce(
+                style: PressStyles.card,
+                child: GestureDetector(
+                  onTap: () => onTap(i),
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Container(
+                        width: w,
+                        height: h,
+                        clipBehavior: Clip.antiAlias,
+                        alignment: Alignment.center,
+                        decoration: selected
+                            ? N2.box(
+                                gradient: N2.orangeGradient,
+                                radius: 12,
+                                border: N2.orange,
+                                borderWidth: 2.5)
+                            : N2.box(radius: 12),
+                        child: FractionallySizedBox(
+                          heightFactor: 0.9,
+                          child: Image.asset(
+                            characterImagePath(ch.imageKey),
+                            fit: BoxFit.contain,
+                            errorBuilder: (_, __, ___) => Center(
+                              child: Text(ch.characterName,
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w800,
+                                      color: N2.inkSub)),
+                            ),
+                          ),
+                        ),
+                      ),
+                      // 착용 중 표시
+                      if (ch.isActive)
+                        Positioned(
+                          top: -5,
+                          right: -5,
+                          child: Container(
+                            width: 18,
+                            height: 18,
+                            decoration: BoxDecoration(
+                              color: N2.green,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: N2.line),
+                            ),
+                            child: const Icon(Icons.check_rounded,
+                                size: 12, color: Colors.white),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        );
+      }),
+    );
+  }
 
   void _showExpandDialog(BuildContext context, AdventureProvider adventure) {
     final currentSlot = adventure.slotCount;
@@ -953,23 +859,24 @@ class _BottomSlots extends StatelessWidget {
     showDialog(
       context: context,
       builder: (_) => AlertDialog(
-        backgroundColor: const Color(0xFF1E1225),
-        title: const Text('슬롯 확장', style: TextStyle(color: Colors.white)),
+        backgroundColor: N2.creamLight,
+        title: const Text('슬롯 확장',
+            style: TextStyle(color: N2.ink, fontWeight: FontWeight.w700)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Text('슬롯을 ${currentSlot + 1}개로 확장합니다.',
-                style: const TextStyle(color: Colors.white70)),
+                style: const TextStyle(color: N2.inkSub)),
             const SizedBox(height: 12),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Text('🪙 골드 ', style: TextStyle(color: Colors.white70)),
-                Text('$cost개',
+                N2.svg(N2.fruitSvg, 20),
+                const Text(' 골드 ', style: TextStyle(color: N2.inkSub)),
+                Text('${n2Comma(cost)}개',
                     style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFFF4A259))),
-                const Text(' 소모', style: TextStyle(color: Colors.white70)),
+                        fontWeight: FontWeight.bold, color: N2.ink)),
+                const Text(' 소모', style: TextStyle(color: N2.inkSub)),
               ],
             ),
           ],
@@ -977,13 +884,11 @@ class _BottomSlots extends StatelessWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: Text('취소',
-                style: TextStyle(color: Colors.white.withOpacity(0.5))),
+            child: const Text('취소', style: TextStyle(color: N2.inkSub)),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFFF4A259),
-                foregroundColor: Colors.black),
+                backgroundColor: N2.orange, foregroundColor: N2.ink),
             onPressed: () async {
               Navigator.pop(context);
               final result = await adventure.expandSlot();
@@ -992,7 +897,7 @@ class _BottomSlots extends StatelessWidget {
                 context.read<CurrencyProvider>().load();
                 ScaffoldMessenger.of(context).showSnackBar(SnackBar(
                   content: Text('슬롯이 ${result.slotCount}개로 확장되었습니다!'),
-                  backgroundColor: const Color(0xFF4CAF50),
+                  backgroundColor: N2.green,
                   behavior: SnackBarBehavior.floating,
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10)),
@@ -1003,21 +908,19 @@ class _BottomSlots extends StatelessWidget {
                 final msg = errMsg.contains('골드') || errMsg.contains('403')
                     ? '골드가 부족합니다.\n모험을 통해 골드를 모아보세요!'
                     : errMsg.contains('최대')
-                    ? '슬롯이 이미 최대입니다.'
-                    : '슬롯 확장에 실패했습니다.';
+                        ? '슬롯이 이미 최대입니다.'
+                        : '슬롯 확장에 실패했습니다.';
                 showDialog(
                   context: context,
                   builder: (_) => AlertDialog(
-                    backgroundColor: const Color(0xFF1E1225),
+                    backgroundColor: N2.creamLight,
                     title: const Text('슬롯 확장 실패',
-                        style: TextStyle(color: Colors.white)),
-                    content: Text(msg,
-                        style: const TextStyle(color: Colors.white70)),
+                        style: TextStyle(color: N2.ink, fontWeight: FontWeight.w700)),
+                    content: Text(msg, style: const TextStyle(color: N2.inkSub)),
                     actions: [
                       FilledButton(
                         style: FilledButton.styleFrom(
-                            backgroundColor: const Color(0xFFF4A259),
-                            foregroundColor: Colors.black),
+                            backgroundColor: N2.orange, foregroundColor: N2.ink),
                         onPressed: () => Navigator.pop(context),
                         child: const Text('확인'),
                       ),
@@ -1027,149 +930,6 @@ class _BottomSlots extends StatelessWidget {
               }
             },
             child: const Text('구매'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final adventure = context.watch<AdventureProvider>();
-    final displayCount = adventure.slotCount < 10
-        ? adventure.slotCount + 1
-        : adventure.slotCount;
-
-    const double panelHeight = 110.0;
-    const double cornerWidth = 14.0;
-    const double normalSlotH = 76.0;
-    const double normalSlotW = normalSlotH * 252 / 390;
-    const double selectedSlotH = 90.0;
-    const double selectedSlotW = selectedSlotH * 252 / 390;
-
-    return SizedBox(
-      height: panelHeight,
-      child: Row(
-        children: [
-          // 왼쪽 프레임
-          Image.asset(
-            'assets/images/ui/Characte_slot/slot_frame_left.png',
-            width: cornerWidth,
-            height: panelHeight,
-            fit: BoxFit.fill,
-          ),
-          // 가운데 (슬롯 목록)
-          Expanded(
-            child: Container(
-              height: panelHeight,
-              decoration: BoxDecoration(
-                image: DecorationImage(
-                  image: const AssetImage(
-                      'assets/images/ui/Characte_slot/slot_frame_center.png'),
-                  fit: BoxFit.fill,
-                ),
-              ),
-              child: ListView.builder(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                clipBehavior: Clip.none,
-                itemCount: displayCount,
-                itemBuilder: (context, i) {
-                  final hasChar = i < characters.length;
-                  final c = hasChar ? characters[i] : null;
-                  final isSelected = currentIndex == i;
-                  final color = themeColor(c?.imageKey);
-
-                  // 슬롯 높이/너비
-                  final slotH = isSelected ? selectedSlotH : normalSlotH;
-                  final slotW = isSelected ? selectedSlotW : normalSlotW;
-                  final topPad = ((panelHeight - slotH) / 2).clamp(0.0, double.infinity);
-                  final botPad = ((panelHeight - slotH) / 2).clamp(0.0, double.infinity);
-
-                  // 구매 슬롯
-                  if (!hasChar) {
-                    final isPurchasable = i == adventure.slotCount;
-                    return GestureDetector(
-                      onTap: isPurchasable
-                          ? () => _showExpandDialog(context, adventure)
-                          : null,
-                      child: Padding(
-                        padding: EdgeInsets.only(
-                            left: i == 0 ? 0 : 8,
-                            top: ((panelHeight - normalSlotH) / 2).clamp(0.0, double.infinity),
-                            bottom: ((panelHeight - normalSlotH) / 2).clamp(0.0, double.infinity)),
-                        child: isPurchasable
-                            ? Image.asset(
-                          'assets/images/ui/Characte_slot/slot_locked.png',
-                          width: normalSlotW,
-                          height: normalSlotH,
-                          fit: BoxFit.contain,
-                        )
-                            : Image.asset(
-                          'assets/images/ui/Characte_slot/slot_normal.png',
-                          width: normalSlotW,
-                          height: normalSlotH,
-                          fit: BoxFit.contain,
-                          color: Colors.white.withOpacity(0.3),
-                          colorBlendMode: BlendMode.modulate,
-                        ),
-                      ),
-                    );
-                  }
-
-                  // 캐릭터 슬롯
-                  return PressBounce(style: PressStyles.card, child: GestureDetector(
-                    onTap: () => onTap(i),
-                    child: Padding(
-                      padding: EdgeInsets.only(
-                          left: i == 0 ? 0 : 8,
-                          top: topPad,
-                          bottom: botPad),
-                      child: Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          // 슬롯 배경 (착용중이면 selected, 나머지 normal)
-                          Image.asset(
-                            (c != null && c.isActive)
-                                ? 'assets/images/ui/Characte_slot/slot_selected.png'
-                                : 'assets/images/ui/Characte_slot/slot_normal.png',
-                            width: slotW,
-                            height: slotH,
-                            fit: BoxFit.contain,
-                          ),
-                          // 캐릭터 이미지 (상반신, 테두리 안쪽)
-                          Positioned.fill(
-                            child: ClipRect(
-                              child: Align(
-                                alignment: const Alignment(0, 0.6),
-                                child: Image.asset(
-                                  thumbAsset(c?.imageKey),
-                                  width: slotW * 0.88,
-                                  height: slotH * 0.75,
-                                  fit: BoxFit.cover,
-                                  alignment: Alignment.topCenter,
-                                  errorBuilder: (_, __, ___) => Icon(
-                                      Icons.person_outline,
-                                      color: color.withOpacity(0.5),
-                                      size: 26),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ));
-                },
-              ),
-            ),
-          ),
-          // 오른쪽 프레임
-          Image.asset(
-            'assets/images/ui/Characte_slot/slot_frame_right.png',
-            width: cornerWidth,
-            height: panelHeight,
-            fit: BoxFit.fill,
           ),
         ],
       ),

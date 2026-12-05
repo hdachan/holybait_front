@@ -91,9 +91,6 @@ class RoutineTutorial extends ChangeNotifier {
   /// [다음]을 켜도 되는지 (화면이 등록, 예: 운동 2개 골랐는지)
   final conditions = <String, bool Function()>{};
 
-  /// 루틴 탭으로 가 달라는 요청 (퀘스트 창에서 시작할 때 홈 화면이 들음)
-  final showRoutineTab = ValueNotifier<int>(0);
-
   List<TutorialStep> get _steps =>
       _kind == TutorialKind.log ? _logSteps : _routineSteps;
   bool get active => _kind != null;
@@ -133,7 +130,6 @@ class RoutineTutorial extends ChangeNotifier {
     _kind = k;
     _index = 0;
     paused = false;
-    showRoutineTab.value++; // 홈은 루틴 탭으로
     notifyListeners();
   }
 

@@ -57,7 +57,6 @@ flutter_launcher_icons: # ✅ 추가 (최상위 레벨, flutter: 와 같은 들�
 
 flutter:
   assets:
-    - assets/images/space/space_bg.png
     - assets/images/adventure/
     - assets/images/characters/knight/
     - assets/images/characters/holy/
@@ -97,16 +96,16 @@ flutter:
     - assets/images/ui/
     - assets/images/ui/island/
     - assets/images/ui/select_ui.svg
-    - assets/images/ui/Characte_background/
     - assets/images/ui/Characte_slot/
     - assets/images/space/planet1/
     - assets/images/ui/home_background/
     - assets/images/onboarding/
     - assets/images/onboarding/icon/
-    - assets/images/nav/
-    - assets/images/ui/icon/
     - assets/images/shop/
     - assets/images/home/
+    # 시안 N2 그림 (2026-12-06)
+    - assets/images/n2/
+    - assets/images/n2/planets/
 
   uses-material-design: true
 

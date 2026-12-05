@@ -7,6 +7,8 @@ import 'workout_log_screen.dart';
 import '../../tutorial/routine_tutorial.dart';
 import 'package:provider/provider.dart';
 import '../../auth/provider/auth_provider.dart';
+import '../../../core/widgets/n2.dart';
+import '../../../core/widgets/press_bounce.dart';
 
 class RoutineDetailScreen extends StatefulWidget {
   final RoutineModel routine;
@@ -257,7 +259,7 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
             SizedBox(width: 8),
             Text('저장에 실패했습니다.'),
           ]),
-          backgroundColor: Colors.red,
+          backgroundColor: N2.red,
           behavior: SnackBarBehavior.floating,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -277,6 +279,7 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
     });
   }
 
+  /// 루틴 상세·편집 (2026-12-06 시안 N2 05·06)
   @override
   Widget build(BuildContext context) {
     return PopScope(
@@ -285,119 +288,142 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
         if (!didPop && _isEditMode) _exitEditMode();
       },
       child: Scaffold(
-        backgroundColor: Colors.transparent,
-        appBar: AppBar(
-          backgroundColor: const Color(0xFF160d1f),
-          elevation: 0,
-          iconTheme: const IconThemeData(color: Colors.white),
-          title: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+        backgroundColor: N2.bg,
+        body: SafeArea(
+          bottom: false,
+          child: Column(
             children: [
-              Text(widget.routine.name,
-                  style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white)),
-              Text('총 $_totalExerciseCount개의 운동',
-                  style: TextStyle(
-                      fontSize: 12, color: Colors.white.withOpacity(0.4))),
+              _buildTopBar(),
+              Expanded(
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 250),
+                  child: _isEditMode ? _buildEditMode() : _buildNormalMode(),
+                ),
+              ),
             ],
           ),
-          actions: [
-            if (!_isEditMode)
-              _isSaving
-                  ? Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white.withOpacity(0.6))),
-              )
-                  : TutorialTarget(
-                id: 'detail_add',
-                child: IconButton(
-                icon: const Icon(Icons.add, color: Colors.white),
-                onPressed: () async {
-                  await Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => ExercisePickScreen(
-                        alreadyAdded: _currentExerciseIds,
-                        onComplete: (exercises) async {
-                          await _addExercisesAndSave(exercises);
-                        },
-                      ),
+        ),
+      ),
+    );
+  }
+
+  /// ← 제목/운동 수 · (보기) ＋, 편집 / (편집) ✓ 저장
+  Widget _buildTopBar() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 18, 16, 12),
+      child: Row(
+        children: [
+          N2BackButton(
+            onTap: () => _isEditMode ? _exitEditMode() : Navigator.maybePop(context),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(widget.routine.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.4,
+                        color: N2.ink)),
+                const SizedBox(height: 1),
+                Text('총 $_totalExerciseCount개의 운동',
+                    style: const TextStyle(
+                        fontSize: 12, fontWeight: FontWeight.w500, color: N2.inkSub)),
+              ],
+            ),
+          ),
+          if (_isEditMode)
+            TutorialTarget(
+              id: 'edit_save',
+              child: GestureDetector(
+                onTap: _isSaving ? null : _saveChanges,
+                child: Container(
+                  height: 40,
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  decoration: N2.box(gradient: N2.orangeGradient, radius: 12),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _isSaving
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(
+                                  strokeWidth: 2, color: N2.ink))
+                          : const Icon(Icons.check_rounded, size: 18, color: N2.line),
+                      const SizedBox(width: 4),
+                      const Text('저장',
+                          style: TextStyle(
+                              fontSize: 14, fontWeight: FontWeight.w700, color: N2.ink)),
+                    ],
+                  ),
+                ),
+              ),
+            )
+          else ...[
+            _isSaving
+                ? const SizedBox(
+                    width: 40,
+                    height: 40,
+                    child: Center(
+                      child: SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: N2.ink)),
                     ),
-                  );
-                },
-              )),
-            AnimatedSwitcher(
-              duration: const Duration(milliseconds: 200),
-              child: _isEditMode
-                  ? TutorialTarget(
-                key: const ValueKey('save'),
-                id: 'edit_save',
-                child: TextButton.icon(
-                onPressed: _isSaving ? null : _saveChanges,
-                icon: _isSaving
-                    ? SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white.withOpacity(0.6)))
-                    : const Icon(Icons.check,
-                    size: 18, color: Color(0xFFF4A259)),
-                label: const Text('저장',
-                    style: TextStyle(color: Color(0xFFF4A259))),
-              ))
-                  : TutorialTarget(
-                key: const ValueKey('edit'),
-                id: 'detail_edit',
-                child: IconButton(
-                icon: const Icon(Icons.tune_rounded, color: Colors.white),
-                onPressed: () => setState(() {
+                  )
+                : TutorialTarget(
+                    id: 'detail_add',
+                    child: N2IconButton(
+                      icon: const Icon(Icons.add_rounded, size: 22, color: N2.line),
+                      onTap: () async {
+                        await Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => ExercisePickScreen(
+                              alreadyAdded: _currentExerciseIds,
+                              onComplete: (exercises) async {
+                                await _addExercisesAndSave(exercises);
+                              },
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+            const SizedBox(width: 8),
+            TutorialTarget(
+              id: 'detail_edit',
+              child: N2IconButton(
+                icon: const Icon(Icons.tune_rounded, size: 22, color: N2.line),
+                onTap: () => setState(() {
                   _isEditMode = true;
                   _selecting.clear();
                   _rowsSnapshot = List.from(_rows);
                   _tutorial.event('edit_opened');
                 }),
-              )),
+              ),
             ),
           ],
-        ),
-        body: Stack(
-          fit: StackFit.expand,
-          children: [
-            Image.asset(
-              'assets/images/ui/home_background/home_bg.png',
-              fit: BoxFit.cover,
-            ),
-            AnimatedSwitcher(
-              duration: const Duration(milliseconds: 250),
-              child: _isEditMode ? _buildEditMode() : _buildNormalMode(),
-            ),
-          ],
-        ),
+        ],
       ),
     );
   }
 
   Widget _buildNormalMode() {
     if (_rows.isEmpty) {
-      return Center(
-        key: const ValueKey('empty'),
+      return const Center(
+        key: ValueKey('empty'),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.fitness_center,
-                size: 48, color: Colors.white.withOpacity(0.2)),
-            const SizedBox(height: 12),
-            Text('운동을 추가해보세요',
-                style: TextStyle(
-                    color: Colors.white.withOpacity(0.4), fontSize: 15)),
+            Icon(Icons.fitness_center, size: 48, color: N2.inkSub),
+            SizedBox(height: 12),
+            Text('운동을 추가해보세요', style: TextStyle(color: N2.inkSub, fontSize: 15)),
           ],
         ),
       );
@@ -407,7 +433,7 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
       key: const ValueKey('normal'),
       // 안드로이드 하단 버튼(내비게이션 바)에 마지막 운동이 가려지지 않게 그 높이만큼 더 띄움
       padding: EdgeInsets.fromLTRB(
-          16, 12, 16, 12 + MediaQuery.of(context).viewPadding.bottom),
+          16, 6, 16, 20 + MediaQuery.of(context).viewPadding.bottom),
       itemCount: _rows.length,
       itemBuilder: (_, i) {
         final row = _rows[i];
@@ -419,26 +445,24 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
   }
 
   Widget _normalCard(_RowItem row) {
-        if (row is _SingleItem) {
-          return _SingleCard(
-            item: row,
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                  builder: (_) => WorkoutLogScreen.single(row.exercise)),
-            ),
-          );
-        } else {
-          final ss = row as _SupersetItem;
-          return _SupersetCard(
-            item: ss,
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                  builder: (_) => WorkoutLogScreen.superset(ss.exercises)),
-            ),
-          );
-        }
+    if (row is _SingleItem) {
+      return _SingleCard(
+        item: row,
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => WorkoutLogScreen.single(row.exercise)),
+        ),
+      );
+    } else {
+      final ss = row as _SupersetItem;
+      return _SupersetCard(
+        item: ss,
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => WorkoutLogScreen.superset(ss.exercises)),
+        ),
+      );
+    }
   }
 
   Widget _buildEditMode() {
@@ -450,145 +474,146 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
           child: TutorialTarget(
             id: 'edit_list',
             child: ReorderableListView.builder(
-            proxyDecorator: reorderProxyDecorator, // 끌 때 카드 뒤 흰 바탕 없애기
-            // 안드로이드 하단 버튼(내비게이션 바)에 마지막 운동이 가려지지 않게 그 높이만큼 더 띄움
-      padding: EdgeInsets.fromLTRB(
-          16, 12, 16, 12 + MediaQuery.of(context).viewPadding.bottom),
-            buildDefaultDragHandles: false,
-            itemCount: _rows.length,
-            onReorder: (oldIndex, newIndex) {
-              if (newIndex > oldIndex) newIndex--;
-              setState(() {
-                final item = _rows.removeAt(oldIndex);
-                _rows.insert(newIndex, item);
-                _selecting.clear();
-              });
-            },
-            itemBuilder: (_, i) {
-              final row = _rows[i];
-              if (row is _SingleItem) {
-                return Dismissible(
-                  key: ValueKey('s_${row.exercise.exerciseId}_$i'),
-                  direction: DismissDirection.endToStart,
-                  dismissThresholds: const {DismissDirection.endToStart: 0.35},
-                  background: Container(
-                    alignment: Alignment.centerRight,
-                    padding: const EdgeInsets.only(right: 24),
-                    margin: const EdgeInsets.only(bottom: 10),
-                    decoration: BoxDecoration(
-                      color: Colors.red.shade400,
-                      borderRadius: BorderRadius.circular(14),
+              proxyDecorator: reorderProxyDecorator, // 끌 때 카드 뒤 흰 바탕 없애기
+              padding: EdgeInsets.fromLTRB(
+                  16, 14, 16, 20 + MediaQuery.of(context).viewPadding.bottom),
+              buildDefaultDragHandles: false,
+              itemCount: _rows.length,
+              onReorder: (oldIndex, newIndex) {
+                if (newIndex > oldIndex) newIndex--;
+                setState(() {
+                  final item = _rows.removeAt(oldIndex);
+                  _rows.insert(newIndex, item);
+                  _selecting.clear();
+                });
+              },
+              itemBuilder: (_, i) {
+                final row = _rows[i];
+                if (row is _SingleItem) {
+                  return Dismissible(
+                    key: ValueKey('s_${row.exercise.exerciseId}_$i'),
+                    direction: DismissDirection.endToStart,
+                    dismissThresholds: const {DismissDirection.endToStart: 0.35},
+                    background: Container(
+                      alignment: Alignment.centerRight,
+                      padding: const EdgeInsets.only(right: 24),
+                      margin: const EdgeInsets.only(bottom: 12),
+                      decoration: BoxDecoration(
+                        color: N2.red,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: N2.line),
+                      ),
+                      child: const Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.delete_outline, color: Colors.white, size: 22),
+                          SizedBox(height: 2),
+                          Text('삭제', style: TextStyle(color: Colors.white, fontSize: 11)),
+                        ],
+                      ),
                     ),
-                    child: const Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(Icons.delete_outline, color: Colors.white, size: 22),
-                        SizedBox(height: 2),
-                        Text('삭제',
-                            style: TextStyle(color: Colors.white, fontSize: 11)),
-                      ],
+                    onDismissed: (_) => _removeRow(i),
+                    child: _EditSingleCard(
+                      index: i,
+                      item: row,
+                      isSelected: _selecting.contains(i),
+                      onSelect: () => _toggleSelect(i),
                     ),
-                  ),
-                  onDismissed: (_) => _removeRow(i),
-                  child: _EditSingleCard(
+                  );
+                } else {
+                  final ss = row as _SupersetItem;
+                  return _EditSupersetCard(
+                    key: ValueKey('ss_${ss.groupId}_$i'),
                     index: i,
-                    item: row,
-                    isSelected: _selecting.contains(i),
-                    onSelect: () => _toggleSelect(i),
-                  ),
-                );
-              } else {
-                final ss = row as _SupersetItem;
-                return _EditSupersetCard(
-                  key: ValueKey('ss_${ss.groupId}_$i'),
-                  index: i,
-                  item: ss,
-                  onBreak: () => _breakSuperset(i),
-                );
-              }
-            },
-          )),
+                    item: ss,
+                    onBreak: () => _breakSuperset(i),
+                  );
+                }
+              },
+            ),
+          ),
         ),
       ],
     );
   }
 
+  /// 안내 띠 (고른 운동이 있으면 '슈퍼세트로 묶기')
   Widget _buildBanner() {
     return AnimatedSize(
       duration: const Duration(milliseconds: 200),
       curve: Curves.easeInOut,
-      child: _selecting.isEmpty
-          ? Container(
+      child: Container(
         width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        margin: const EdgeInsets.symmetric(horizontal: 16),
+        padding: EdgeInsets.symmetric(
+            horizontal: 12, vertical: _selecting.isEmpty ? 8 : 6),
         decoration: BoxDecoration(
-          color: Colors.white.withOpacity(0.04),
-          border: Border(
-              bottom: BorderSide(
-                  color: Colors.white.withOpacity(0.08), width: 1)),
+          color: N2.chip,
+          borderRadius: BorderRadius.circular(10),
         ),
-        child: Row(
-          children: [
-            Icon(Icons.info_outline,
-                size: 14, color: Colors.white.withOpacity(0.3)),
-            const SizedBox(width: 6),
-            Text(
-              '← 스와이프 삭제  ·  ○ 탭 후 슈퍼세트 묶기  ·  ≡ 드래그 순서변경',
-              style: TextStyle(
-                  fontSize: 11, color: Colors.white.withOpacity(0.3)),
-            ),
-          ],
-        ),
-      )
-          : Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-        decoration: BoxDecoration(
-          color: const Color(0xFFF4A259).withOpacity(0.07),
-          border: Border(
-              bottom: BorderSide(
-                  color: const Color(0xFFF4A259).withOpacity(0.2),
-                  width: 1)),
-        ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(
-                  horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                  color: const Color(0xFFF4A259),
-                  borderRadius: BorderRadius.circular(20)),
-              child: Text('${_selecting.length}개 선택',
-                  style: const TextStyle(
-                      fontSize: 12,
-                      color: Colors.black,
-                      fontWeight: FontWeight.bold)),
-            ),
-            const Spacer(),
-            TextButton(
-              onPressed: () => setState(() => _selecting.clear()),
-              style: TextButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  foregroundColor: Colors.white.withOpacity(0.5)),
-              child: const Text('취소', style: TextStyle(fontSize: 13)),
-            ),
-            const SizedBox(width: 4),
-            TutorialTarget(
-              id: 'edit_superset',
-              child: FilledButton.icon(
-              onPressed: _selecting.length >= 2 ? _applySuperset : null,
-              icon: const Icon(Icons.link_rounded, size: 16),
-              label: const Text('슈퍼세트로 묶기',
-                  style: TextStyle(fontSize: 13)),
-              style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFFF4A259),
-                foregroundColor: Colors.black,
-                padding: const EdgeInsets.symmetric(
-                    horizontal: 14, vertical: 8),
+        child: _selecting.isEmpty
+            ? const Row(
+                children: [
+                  Icon(Icons.info_outline_rounded, size: 14, color: N2.inkSub),
+                  SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      '← 스와이프 삭제 · ○ 탭 후 슈퍼세트 묶기 · ≡ 드래그 순서변경',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: 11, fontWeight: FontWeight.w500, color: N2.inkSub),
+                    ),
+                  ),
+                ],
+              )
+            : Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+                    decoration: N2.box(
+                        gradient: N2.orangeGradient, radius: 8, shadow: const []),
+                    child: Text('${_selecting.length}개 선택',
+                        style: const TextStyle(
+                            fontSize: 12, fontWeight: FontWeight.w700, color: N2.ink)),
+                  ),
+                  const Spacer(),
+                  TextButton(
+                    onPressed: () => setState(() => _selecting.clear()),
+                    style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        foregroundColor: N2.inkSub),
+                    child: const Text('취소', style: TextStyle(fontSize: 13)),
+                  ),
+                  const SizedBox(width: 4),
+                  TutorialTarget(
+                    id: 'edit_superset',
+                    child: GestureDetector(
+                      onTap: _selecting.length >= 2 ? _applySuperset : null,
+                      child: Opacity(
+                        opacity: _selecting.length >= 2 ? 1 : 0.5,
+                        child: Container(
+                          height: 32,
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          decoration: N2.box(gradient: N2.orangeGradient, radius: 10),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.link_rounded, size: 16, color: N2.line),
+                              SizedBox(width: 4),
+                              Text('슈퍼세트로 묶기',
+                                  style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w700,
+                                      color: N2.ink)),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            )),
-          ],
-        ),
       ),
     );
   }
@@ -607,7 +632,64 @@ class _SupersetItem extends _RowItem {
   _SupersetItem({required this.exercises, required this.groupId});
 }
 
-// ── 일반 단일 카드 ──
+/// 운동 이름 + 부위 (두 줄)
+class _NameBlock extends StatelessWidget {
+  final RoutineExerciseModel ex;
+  final double size;
+  const _NameBlock(this.ex, {this.size = 16});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(ex.exerciseName,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: size, fontWeight: FontWeight.w700, color: N2.ink)),
+        const SizedBox(height: 1),
+        Text(ex.target,
+            style: const TextStyle(
+                fontSize: 12, fontWeight: FontWeight.w500, color: N2.inkSub)),
+      ],
+    );
+  }
+}
+
+/// 슈퍼세트 안 운동 한 줄 (왼쪽 주황 세로선)
+class _SupersetLine extends StatelessWidget {
+  final RoutineExerciseModel ex;
+  const _SupersetLine(this.ex);
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 2, 0, 2),
+      decoration: const BoxDecoration(
+        border: Border(left: BorderSide(color: N2.orange, width: 4)),
+      ),
+      child: _NameBlock(ex, size: 15),
+    );
+  }
+}
+
+/// 'SS 3개' 주황 꼬리표
+class _SsTag extends StatelessWidget {
+  final int count;
+  const _SsTag(this.count);
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+      decoration: N2.box(gradient: N2.orangeGradient, radius: 8, shadow: const []),
+      child: Text('SS $count개',
+          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: N2.ink)),
+    );
+  }
+}
+
+// ── 일반 단일 카드: 주황 칸 아이콘 + 이름/부위 + › ──
 class _SingleCard extends StatelessWidget {
   final _SingleItem item;
   final VoidCallback onTap;
@@ -615,53 +697,28 @@ class _SingleCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      decoration: BoxDecoration(
-        color: const Color(0xFF0D0A1A).withOpacity(0.70),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFF8B5E3C).withOpacity(0.5), width: 1),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFFF4A259).withOpacity(0.08),
-            blurRadius: 12,
-            spreadRadius: 2,
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(14),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: onTap,
-            splashColor: const Color(0xFFF4A259).withOpacity(0.15),
-            highlightColor: const Color(0xFFF4A259).withOpacity(0.1),
-            child: ListTile(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-              leading: Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: const Color(0xFF1A3A4A),
-                  borderRadius: BorderRadius.circular(10),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: PressBounce(
+        style: PressStyles.card,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+            decoration: N2.box(),
+            child: Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: N2.box(gradient: N2.orangeGradient, radius: 12, shadow: const []),
+                  child: const Icon(Icons.open_in_full_rounded, size: 20, color: N2.line),
                 ),
-                child: const Icon(Icons.open_in_full_rounded,
-                    size: 20, color: Color(0xFF42A5F5)),
-              ),
-              title: Text(item.exercise.exerciseName,
-                  style: const TextStyle(
-                      fontWeight: FontWeight.w600,
-                      fontSize: 15,
-                      color: Colors.white)),
-              subtitle: Padding(
-                padding: const EdgeInsets.only(top: 2),
-                child: Text(item.exercise.target,
-                    style: TextStyle(
-                        fontSize: 12, color: Colors.white.withOpacity(0.4))),
-              ),
-              trailing: Icon(Icons.chevron_right,
-                  color: const Color(0xFFF4A259).withOpacity(0.7)),
+                const SizedBox(width: 14),
+                Expanded(child: _NameBlock(item.exercise)),
+                const Icon(Icons.chevron_right_rounded, size: 22, color: N2.line),
+              ],
             ),
           ),
         ),
@@ -670,7 +727,7 @@ class _SingleCard extends StatelessWidget {
   }
 }
 
-// ── 슈퍼세트 카드 ──
+// ── 슈퍼세트 카드 (보기) ──
 class _SupersetCard extends StatelessWidget {
   final _SupersetItem item;
   final VoidCallback onTap;
@@ -678,75 +735,32 @@ class _SupersetCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      decoration: BoxDecoration(
-        color: const Color(0xFF0D0A1A).withOpacity(0.70),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFF4A259).withOpacity(0.3)),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(14),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: onTap,
-            splashColor: const Color(0xFFF4A259).withOpacity(0.15),
-            highlightColor: const Color(0xFFF4A259).withOpacity(0.1),
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 8, vertical: 4),
-                    margin: const EdgeInsets.only(right: 12, top: 2),
-                    decoration: BoxDecoration(
-                        color: const Color(0xFFF4A259),
-                        borderRadius: BorderRadius.circular(8)),
-                    child: const Text('SS',
-                        style: TextStyle(
-                            fontSize: 11,
-                            color: Colors.black,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 0.5)),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: PressBounce(
+        style: PressStyles.card,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: N2.box(gradient: const LinearGradient(colors: [_ssBg, _ssBg])),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _SsTag(item.exercises.length),
+                      for (final ex in item.exercises) ...[
+                        const SizedBox(height: 10),
+                        _SupersetLine(ex),
+                      ],
+                    ],
                   ),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: item.exercises.map((ex) {
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: 6),
-                          child: Row(
-                            children: [
-                              Container(
-                                  width: 3,
-                                  height: 16,
-                                  decoration: BoxDecoration(
-                                      color: const Color(0xFFF4A259),
-                                      borderRadius: BorderRadius.circular(2))),
-                              const SizedBox(width: 8),
-                              Text(ex.exerciseName,
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.w600,
-                                      fontSize: 14,
-                                      color: Colors.white)),
-                              const SizedBox(width: 6),
-                              Text(ex.target,
-                                  style: TextStyle(
-                                      color: Colors.white.withOpacity(0.4),
-                                      fontSize: 12)),
-                            ],
-                          ),
-                        );
-                      }).toList(),
-                    ),
-                  ),
-                  Icon(Icons.chevron_right,
-                      color: Colors.white.withOpacity(0.3), size: 20),
-                ],
-              ),
+                ),
+                const Icon(Icons.chevron_right_rounded, size: 22, color: N2.line),
+              ],
             ),
           ),
         ),
@@ -755,7 +769,9 @@ class _SupersetCard extends StatelessWidget {
   }
 }
 
-// ── 편집 단일 카드 ──
+const _ssBg = Color(0xFFFFF8EC);
+
+// ── 편집 단일 카드: ○ 고르기 + 이름 + ≡ 끌기 ──
 class _EditSingleCard extends StatelessWidget {
   final int index;
   final _SingleItem item;
@@ -771,70 +787,55 @@ class _EditSingleCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 180),
-      margin: const EdgeInsets.only(bottom: 10),
-      decoration: BoxDecoration(
-        color: isSelected
-            ? const Color(0xFFF4A259).withOpacity(0.1)
-            : const Color(0xFF1E1225),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: isSelected
-              ? const Color(0xFFF4A259).withOpacity(0.4)
-              : Colors.white.withOpacity(0.06),
-          width: isSelected ? 1.5 : 1,
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.all(14),
+        decoration: N2.box(
+          gradient: isSelected
+              ? const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0xFFFFE9C8), Color(0xFFFAD9A8), Color(0xFFFAD9A8)],
+                  stops: [0, 0.55, 1])
+              : N2.creamGradient,
         ),
-      ),
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-        leading: GestureDetector(
-          onTap: onSelect,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            width: 28,
-            height: 28,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(
-                  color: isSelected
-                      ? const Color(0xFFF4A259)
-                      : Colors.white.withOpacity(0.3),
-                  width: 2),
-              color: isSelected
-                  ? const Color(0xFFF4A259)
-                  : Colors.transparent,
+        child: Row(
+          children: [
+            GestureDetector(
+              onTap: onSelect,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: isSelected ? N2.orange : _ssBg,
+                  border: Border.all(color: N2.line),
+                ),
+                child: isSelected
+                    ? const Icon(Icons.check_rounded, size: 18, color: N2.ink)
+                    : null,
+              ),
             ),
-            child: isSelected
-                ? const Icon(Icons.check, size: 16, color: Colors.black)
-                : null,
-          ),
-        ),
-        title: Text(item.exercise.exerciseName,
-            style: const TextStyle(
-                fontWeight: FontWeight.w600,
-                fontSize: 15,
-                color: Colors.white)),
-        subtitle: Padding(
-          padding: const EdgeInsets.only(top: 2),
-          child: Text(item.exercise.target,
-              style: TextStyle(
-                  fontSize: 12, color: Colors.white.withOpacity(0.4))),
-        ),
-        trailing: ReorderableDragStartListener(
-          index: index,
-          child: Padding(
-            padding: const EdgeInsets.all(8.0),
-            child: Icon(Icons.drag_handle_rounded,
-                color: Colors.white.withOpacity(0.3), size: 22),
-          ),
+            const SizedBox(width: 14),
+            Expanded(child: _NameBlock(item.exercise)),
+            ReorderableDragStartListener(
+              index: index,
+              child: const Padding(
+                padding: EdgeInsets.all(4),
+                child: Icon(Icons.drag_handle_rounded, size: 22, color: N2.inkSub),
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-// ── 편집 슈퍼세트 카드 ──
+// ── 편집 슈퍼세트 카드: ≡ + SS 꼬리표 + 해제 ──
 class _EditSupersetCard extends StatelessWidget {
   final int index;
   final _SupersetItem item;
@@ -849,15 +850,11 @@ class _EditSupersetCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      decoration: BoxDecoration(
-        color: const Color(0xFF0D0A1A).withOpacity(0.70),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFF4A259).withOpacity(0.3)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: N2.box(gradient: const LinearGradient(colors: [_ssBg, _ssBg])),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -865,88 +862,35 @@ class _EditSupersetCard extends StatelessWidget {
               children: [
                 ReorderableDragStartListener(
                   index: index,
-                  child: Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: Icon(Icons.drag_handle_rounded,
-                        color: Colors.white.withOpacity(0.3), size: 22),
+                  child: const Padding(
+                    padding: EdgeInsets.only(right: 10),
+                    child: Icon(Icons.drag_handle_rounded, size: 20, color: N2.inkSub),
                   ),
                 ),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                      color: const Color(0xFFF4A259),
-                      borderRadius: BorderRadius.circular(8)),
-                  child: Text('SS  ${item.exercises.length}개',
-                      style: const TextStyle(
-                          fontSize: 11,
-                          color: Colors.black,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 0.5)),
-                ),
+                _SsTag(item.exercises.length),
                 const Spacer(),
                 GestureDetector(
                   onTap: onBreak,
                   child: Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      border: Border.all(
-                          color: const Color(0xFFF4A259).withOpacity(0.5)),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
+                    height: 32,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    alignment: Alignment.center,
+                    decoration: N2.box(radius: 10, shadow: const []),
                     child: const Text('해제',
                         style: TextStyle(
-                            color: Color(0xFFF4A259),
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600)),
+                            fontSize: 13, fontWeight: FontWeight.w700, color: N2.ink)),
                   ),
                 ),
               ],
             ),
+            for (final ex in item.exercises) ...[
+              const SizedBox(height: 10),
+              _SupersetLine(ex),
+            ],
             const SizedBox(height: 10),
-            ...item.exercises.map((ex) => Padding(
-              padding: const EdgeInsets.only(left: 4, bottom: 8),
-              child: Row(
-                children: [
-                  Container(
-                    width: 3,
-                    height: 36,
-                    decoration: BoxDecoration(
-                        color: const Color(0xFFF4A259),
-                        borderRadius: BorderRadius.circular(2)),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(ex.exerciseName,
-                            style: const TextStyle(
-                                fontWeight: FontWeight.w600,
-                                fontSize: 14,
-                                color: Colors.white)),
-                        Text(ex.target,
-                            style: TextStyle(
-                                color: Colors.white.withOpacity(0.4),
-                                fontSize: 12)),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            )),
-            Row(
-              children: [
-                const SizedBox(width: 4),
-                Icon(Icons.swipe_left_outlined,
-                    size: 13, color: Colors.white.withOpacity(0.2)),
-                const SizedBox(width: 4),
-                Text('해제 후 스와이프로 삭제',
-                    style: TextStyle(
-                        fontSize: 11, color: Colors.white.withOpacity(0.2))),
-              ],
-            ),
+            const Text('해제 후 스와이프로 삭제',
+                style: TextStyle(
+                    fontSize: 11, fontWeight: FontWeight.w500, color: Color(0xFFA89176))),
           ],
         ),
       ),
