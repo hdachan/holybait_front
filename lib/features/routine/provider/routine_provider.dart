@@ -80,6 +80,25 @@ class RoutineProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// '다른 루틴에서 불러오기': 그 루틴의 운동을 순서대로 뒤에 붙임 (이미 고른 운동은 건너뜀). 붙인 개수 반환
+  int addFromRoutine(RoutineModel routine) {
+    final ex = [...routine.exercises]
+      ..sort((a, b) => a.orderIndex.compareTo(b.orderIndex));
+    var added = 0;
+    for (final re in ex) {
+      if (_selectedExercises.any((e) => e.id == re.exerciseId)) continue;
+      _selectedExercises.add(ExerciseModel(
+        id: re.exerciseId,
+        name: re.exerciseName,
+        target: re.target,
+        isCustom: false,
+      ));
+      added++;
+    }
+    notifyListeners();
+    return added;
+  }
+
   // 기존 루틴 운동으로 선택 세팅 (수정 모드)
   void setSelectedFromRoutine(RoutineModel routine) {
     _selectedExercises = routine.exercises

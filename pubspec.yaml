@@ -59,7 +59,6 @@ flutter:
   assets:
     - assets/images/adventure/
     - assets/images/characters/knight/
-    - assets/images/characters/holy/
     - assets/images/monsters/
     # 새 몬스터 (frame-lab에서 내보냄)
     - assets/images/monsters/monster_pink_snake/
@@ -94,15 +93,9 @@ flutter:
     - assets/images/characters/dragon/
     - assets/images/space/
     - assets/images/ui/
-    - assets/images/ui/island/
     - assets/images/ui/select_ui.svg
-    - assets/images/ui/Characte_slot/
     - assets/images/space/planet1/
-    - assets/images/ui/home_background/
     - assets/images/onboarding/
-    - assets/images/onboarding/icon/
-    - assets/images/shop/
-    - assets/images/home/
     # 시안 N2 그림 (2026-12-06)
     - assets/images/n2/
     - assets/images/n2/planets/

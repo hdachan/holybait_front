@@ -7,6 +7,7 @@ import '../../../data/models/routine_model.dart';
 import '../../../data/models/workout_model.dart';
 import '../../../data/repositories/routine_repository.dart';
 import '../../currency/provider/currency_provider.dart';
+import '../../workout_result/streak_provider.dart';
 import '../save_fx/save_fx_controller.dart';
 import '../../tutorial/routine_tutorial.dart';
 import '../../../core/widgets/n2.dart';
@@ -42,6 +43,12 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
 
   // 저장된 상태(불러온 직후·저장 직후)의 기록 모양. 지금 입력과 다르면 "저장 안 됨"
   String? _savedSignature;
+
+  // 화면을 연 직후(최근 기록으로 미리 채운 상태)의 모양. 이것과 같으면 손대지 않은 것
+  String? _openedSignature;
+
+  // 오늘 기록이 없어 최근 기록 숫자로 미리 채운 운동 (아직 저장 안 됨)
+  final Set<int> _prefilled = {};
 
   late AnimationController _coinAnim;
   late Animation<double> _coinFade;
@@ -92,7 +99,7 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
     if (!mounted) return;
     setState(() {
       _isLoaded = true;
-      _markAllSaved();
+      _markAllSaved(notSaved: _prefilled);
     });
   }
 
@@ -102,12 +109,21 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
 
   bool get _hasInput => _allSets.any((g) => _buildPayload(g).isNotEmpty);
 
+  // 저장할 게 있음 (저장 버튼). 미리 채운 최근 기록도 포함
   bool get _isDirty =>
       _isLoaded && _savedSignature != null && _signature() != _savedSignature;
 
+  // 사용자가 직접 바꾼 게 있음 (회색 안내 문구·나가기 확인 팝업)
+  bool get _isEdited => _isDirty && _signature() != _openedSignature;
+
   // 지금 입력을 "저장됨"으로 표시 (칸 글씨가 흰색으로)
-  void _markAllSaved() {
-    _savedSignature = _signature();
+  // notSaved = 최근 기록으로 미리 채운 운동 → 칸은 평소 색, 서버 기준으로는 아직 저장 안 됨
+  void _markAllSaved({Set<int> notSaved = const {}}) {
+    _savedSignature = jsonEncode([
+      for (int i = 0; i < _allSets.length; i++)
+        notSaved.contains(i) ? [] : _buildPayload(_allSets[i])
+    ]);
+    _openedSignature = _signature();
     for (final groups in _allSets) {
       for (final g in groups) {
         g.main.markSaved();
@@ -173,7 +189,9 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
             _allRecentSets[index] = response.previousSets;
             _allRecentDates[index] = response.previousLoggedDate;
           } else {
-            _allSets[index] = [_SetGroup(setNumber: 1)];
+            // 오늘 기록이 없으면 최근 기록 숫자를 그대로 입력칸에 (사용자 요청 2026-12-07)
+            _allSets[index] = _buildGroupsFromSets(response.sets);
+            if (response.sets.isNotEmpty) _prefilled.add(index);
             _allRecentSets[index] = response.sets;
             _allRecentDates[index] = response.loggedDate;
           }
@@ -322,6 +340,7 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
     if (showFx) _saveFx.play(context, _saveButtonKey);
     RoutineTutorial.instance.event('workout_saved');
     context.read<CurrencyProvider>().load();
+    context.read<StreakProvider>().load(); // 홈 🔥 연속 운동 갱신
 
     if (totalGranted > 0) {
       setState(() => _lastGranted = totalGranted);
@@ -345,7 +364,7 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
   @override
   Widget build(BuildContext context) {
     final currency = context.watch<CurrencyProvider>();
-    final dirty = _isDirty;
+    final dirty = _isEdited;
 
     return PopScope(
       canPop: !dirty,
@@ -855,12 +874,11 @@ class _SetGroupWidget extends StatelessWidget {
       children: [
         _target(tutorial, 'log_set', _row('${group.setNumber}', group.main, false, onRemoveSet),
             canNext: () => _filled(group.main)),
-        ...group.dropsets.asMap().entries.map((e) => Padding(
-              padding: const EdgeInsets.only(left: 12),
-              child: _target(tutorial && e.key == 0, 'log_drop_row',
-                  _row('DROP', e.value, true, () => onRemoveDropset(e.key)),
-                  canNext: () => _filled(e.value)),
-            )),
+        ...group.dropsets.asMap().entries.map((e) => _target(
+            tutorial && e.key == 0,
+            'log_drop_row',
+            _row('DROP', e.value, true, () => onRemoveDropset(e.key)),
+            canNext: () => _filled(e.value))),
         Align(
           alignment: Alignment.centerLeft,
           child: _target(tutorial, 'log_drop', GestureDetector(
@@ -886,18 +904,26 @@ class _SetGroupWidget extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 5),
       child: Row(
         children: [
+          // 세트 줄과 DROP 줄의 입력칸이 같은 자리에서 시작하도록 폭을 같게
           SizedBox(
-            width: isDrop ? 44 : 32,
+            width: 50,
             child: isDrop
-                ? Container(
-                    margin: const EdgeInsets.only(right: 4),
-                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                    alignment: Alignment.center,
-                    decoration: N2.box(
-                        gradient: N2.orangeGradient, radius: 6, shadow: const []),
-                    child: const Text('DROP',
-                        style: TextStyle(
-                            fontSize: 10, fontWeight: FontWeight.w800, color: N2.ink)),
+                ? Align(
+                    alignment: Alignment.centerLeft,
+                    child: Container(
+                      padding:
+                          const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                      decoration: N2.box(
+                          gradient: N2.orangeGradient, radius: 6, shadow: const []),
+                      child: const Text('DROP',
+                          maxLines: 1,
+                          softWrap: false,
+                          style: TextStyle(
+                              fontSize: 10,
+                              height: 1.1,
+                              fontWeight: FontWeight.w800,
+                              color: N2.ink)),
+                    ),
                   )
                 : Text(label,
                     style: const TextStyle(

@@ -2,8 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../provider/routine_provider.dart';
 import '../../../data/models/exercise_model.dart';
+import '../../../core/widgets/n2.dart';
 import '../../tutorial/routine_tutorial.dart';
 
+/// 운동 추가 (2026-12-07 시안 N2 routine_add 02·03)
+/// - onComplete 없음: 새 루틴/루틴 수정 화면용 (RoutineProvider.selectedExercises에 바로 넣음)
+/// - onComplete 있음: 루틴 상세 편집에서 운동 추가 (고른 것을 돌려줌)
 class ExercisePickScreen extends StatefulWidget {
   final void Function(List<ExerciseModel>)? onComplete;
   final Set<int> alreadyAdded;
@@ -18,11 +22,14 @@ class ExercisePickScreen extends StatefulWidget {
   State<ExercisePickScreen> createState() => _ExercisePickScreenState();
 }
 
+/// 부위 (서버 ExerciseService.TARGETS). 시안의 '코어'는 DB에 없어서 뺌
+const _bodyParts = ['하체', '가슴', '등', '어깨', '팔'];
+
 class _ExercisePickScreenState extends State<ExercisePickScreen> {
   final _searchController = TextEditingController();
   String? _selectedTarget;
   static const _myExercises = '내 운동';
-  final List<String> _targets = ['전체', '하체', '가슴', '등', '어깨', '팔', _myExercises];
+  final List<String> _targets = ['전체', ..._bodyParts, _myExercises];
 
   // '내 운동' 칩: 내가 추가한 운동만 보기 (전체 목록을 받아 앱에서 거름)
   bool get _myOnly => _selectedTarget == _myExercises;
@@ -100,271 +107,157 @@ class _ExercisePickScreenState extends State<ExercisePickScreen> {
         : provider.exercises;
 
     return Scaffold(
-      backgroundColor: Colors.transparent,
-      appBar: AppBar(
-        backgroundColor: const Color(0xFF160d1f),
-        elevation: 0,
-        title: const Text('운동 추가',
-            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-        iconTheme: const IconThemeData(color: Colors.white),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () => Navigator.pop(context),
-        ),
-      ),
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          // 배경 이미지
-          Image.asset(
-            'assets/images/ui/home_background/home_add_bg.png',
-            fit: BoxFit.cover,
-          ),
-          // 딤드 오버레이
-          Container(color: Colors.black.withOpacity(0.65)),
-          // 콘텐츠
-          Column(
-            children: [
-              // 검색 + 필터
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  children: [
-                    Container(
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF0D0A1A).withOpacity(0.65),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                            color: const Color(0xFF8B5E3C).withOpacity(0.5)),
-                      ),
-                      child: TextField(
-                        controller: _searchController,
-                        style: const TextStyle(color: Colors.white),
-                        decoration: InputDecoration(
-                          hintText: '검색하기',
-                          hintStyle: TextStyle(color: Colors.white.withOpacity(0.3)),
-                          prefixIcon: Icon(Icons.search,
-                              color: Colors.white.withOpacity(0.4)),
-                          filled: false,
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: BorderSide.none,
-                          ),
-                        ),
-                        onChanged: _search,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: _targets.map((t) {
-                          final isSelected =
-                              (t == '전체' && _selectedTarget == null) ||
-                                  t == _selectedTarget;
-                          return Padding(
-                            padding: const EdgeInsets.only(right: 8),
-                            child: FilterChip(
-                              label: Text(t),
-                              selected: isSelected,
-                              selectedColor: const Color(0xFFF4A259).withOpacity(0.15),
-                              checkmarkColor: const Color(0xFFF4A259),
-                              labelStyle: TextStyle(
-                                color: isSelected
-                                    ? const Color(0xFFF4A259)
-                                    : Colors.white.withOpacity(0.5),
-                                fontSize: 13,
-                                fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                              ),
-                              backgroundColor: const Color(0xFF0D0A1A).withOpacity(0.7),
-                              side: BorderSide(
-                                color: isSelected
-                                    ? const Color(0xFFF4A259).withOpacity(0.6)
-                                    : const Color(0xFF8B5E3C).withOpacity(0.4),
-                              ),
-                              onSelected: (_) => _filterTarget(t),
-                            ),
-                          );
-                        }).toList(),
-                      ),
-                    ),
-                  ],
-                ),
+      backgroundColor: N2.bg,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // 제목
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 14, 16, 12),
+              child: Row(
+                children: [
+                  N2BackButton(),
+                  SizedBox(width: 12),
+                  Text('운동 추가',
+                      style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.4,
+                          color: N2.ink)),
+                ],
               ),
-
-              // 헤더
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text('운동 목록',
+            ),
+            // 검색
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: TextField(
+                controller: _searchController,
+                style: const TextStyle(
+                    fontSize: 15, fontWeight: FontWeight.w500, color: N2.ink),
+                cursorColor: N2.ink,
+                decoration: n2InputDecoration(
+                  hint: '운동 이름 검색',
+                  prefix: const Icon(Icons.search_rounded, color: N2.line, size: 22),
+                ),
+                onChanged: _search,
+              ),
+            ),
+            const SizedBox(height: 10),
+            // 부위 칩
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.fromLTRB(16, 2, 16, 4),
+              child: Row(
+                children: [
+                  for (final t in _targets)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: N2Chip(
+                        label: t,
+                        check: true,
+                        selected: (t == '전체' && _selectedTarget == null) ||
+                            t == _selectedTarget,
+                        onTap: () => _filterTarget(t),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 6),
+            // 목록 제목 + 직접 추가
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
+                children: [
+                  Text.rich(TextSpan(children: [
+                    const TextSpan(
+                        text: '운동 목록 ',
                         style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white.withOpacity(0.8))),
-                    TextButton(
-                      onPressed: () => _showCustomDialog(context),
-                      child: const Text('+ 직접 추가',
-                          style: TextStyle(color: Color(0xFFF4A259))),
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: N2.ink)),
+                    TextSpan(
+                        text: '${exercises.length}개',
+                        style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                            color: N2.inkSub)),
+                  ])),
+                  const Spacer(),
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => _showCustomSheet(context),
+                    child: const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+                      child: Row(
+                        children: [
+                          Icon(Icons.add_rounded, size: 18, color: Color(0xFFB5701F)),
+                          SizedBox(width: 2),
+                          Text('직접 추가',
+                              style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFFB5701F))),
+                        ],
+                      ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
+              ),
+            ),
+
+            if (_myOnly && exercises.isEmpty)
+              const Padding(
+                padding: EdgeInsets.only(top: 40),
+                child: Text('아직 직접 추가한 운동이 없어요\n오른쪽 위 \'+ 직접 추가\'로 만들 수 있어요',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: N2.inkSub, fontSize: 13)),
               ),
 
-              if (_myOnly && exercises.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 40),
-                  child: Text('아직 직접 추가한 운동이 없어요\n오른쪽 위 \'+ 직접 추가\'로 만들 수 있어요',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.white.withOpacity(0.4), fontSize: 13)),
-                ),
-
-              // 운동 목록
-              Expanded(
-                child: TutorialTarget(
-                  id: 'pick_list',
-                  canNext: () => _selectedCount >= 2,
-                  child: ListView.builder(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            // 운동 목록
+            Expanded(
+              child: TutorialTarget(
+                id: 'pick_list',
+                canNext: () => _selectedCount >= 2,
+                child: ListView.builder(
+                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 16),
                   itemCount: exercises.length,
                   itemBuilder: (_, i) {
                     final ex = exercises[i];
-                    final isSelected = _isSelected(ex);
-                    final isAlreadyAdded = widget.alreadyAdded.contains(ex.id);
-
-                    return Container(
-                      margin: const EdgeInsets.only(bottom: 8),
-                      decoration: BoxDecoration(
-                        color: isAlreadyAdded
-                            ? const Color(0xFF0D0A1A).withOpacity(0.70)
-                            : isSelected
-                            ? const Color(0xFFF4A259).withOpacity(0.12)
-                            : const Color(0xFF0D0A1A).withOpacity(0.70),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: isAlreadyAdded
-                              ? const Color(0xFF8B5E3C).withOpacity(0.3)
-                              : isSelected
-                              ? const Color(0xFFF4A259).withOpacity(0.7)
-                              : const Color(0xFF8B5E3C).withOpacity(0.5),
-                          width: isSelected ? 1.5 : 1,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color(0xFFF4A259).withOpacity(0.08),
-                            blurRadius: 12,
-                            spreadRadius: 2,
-                          ),
-                        ],
-                      ),
-                      child: ListTile(
-                        leading: Container(
-                          width: 40,
-                          height: 40,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF1A3A4A),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: const Icon(Icons.open_in_full_rounded,
-                              size: 18, color: Color(0xFF42A5F5)),
-                        ),
-                        title: Text(
-                          ex.name,
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: isAlreadyAdded
-                                ? Colors.white.withOpacity(0.5)
-                                : Colors.white,
-                            fontSize: 14,
-                          ),
-                        ),
-                        subtitle: Text(
-                          ex.isCustom ? '${ex.target} · 내 운동' : ex.target,
-                          style: TextStyle(
-                            color: Colors.white.withOpacity(0.4),
-                            fontSize: 12,
-                          ),
-                        ),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            // 내가 추가한 운동만 수정·삭제 메뉴
-                            if (ex.isCustom)
-                              PopupMenuButton<String>(
-                                icon: Icon(Icons.more_vert,
-                                    color: Colors.white.withOpacity(0.4), size: 20),
-                                color: const Color(0xFF1E1225),
-                                itemBuilder: (_) => const [
-                                  PopupMenuItem(
-                                      value: 'edit',
-                                      child: Text('수정',
-                                          style: TextStyle(color: Colors.white))),
-                                  PopupMenuItem(
-                                      value: 'delete',
-                                      child: Text('삭제',
-                                          style: TextStyle(color: Colors.redAccent))),
-                                ],
-                                onSelected: (v) => v == 'edit'
-                                    ? _showCustomDialog(context, editing: ex)
-                                    : _confirmDelete(ex),
-                              ),
-                            isAlreadyAdded
-                            ? Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withOpacity(0.05),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                                color: Colors.white.withOpacity(0.15)),
-                          ),
-                          child: Text('추가됨',
-                              style: TextStyle(
-                                  color: Colors.white.withOpacity(0.35),
-                                  fontSize: 12)),
-                        )
-                            : isSelected
-                            ? const Icon(Icons.check_circle,
-                            color: Color(0xFFF4A259))
-                            : Icon(Icons.add_circle_outline,
-                            color: Colors.white.withOpacity(0.3)),
-                          ],
-                        ),
-                        onTap: isAlreadyAdded
-                            ? null
-                            : () => setState(() => _toggle(ex)),
-                      ),
+                    return _ExerciseCard(
+                      exercise: ex,
+                      selected: _isSelected(ex),
+                      alreadyAdded: widget.alreadyAdded.contains(ex.id),
+                      onTap: () => setState(() => _toggle(ex)),
+                      onMenu: (v) => v == 'edit'
+                          ? _showCustomSheet(context, editing: ex)
+                          : _confirmDelete(ex),
                     );
                   },
-                )),
+                ),
               ),
-            ],
-          ),
-        ],
+            ),
+          ],
+        ),
       ),
       bottomNavigationBar: Container(
-        color: const Color(0xFF160d1f),
+        decoration: const BoxDecoration(
+          color: N2.bg,
+          border: Border(top: BorderSide(color: Color(0xFFE6D6BE))),
+        ),
         child: SafeArea(
           child: Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
             child: TutorialTarget(
               id: 'pick_done',
-              child: ElevatedButton(
-              onPressed: _selectedCount == 0 ? null : _complete,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFF4A259),
-                foregroundColor: Colors.black,
-                disabledBackgroundColor: const Color(0xFF0D0A1A).withOpacity(0.7),
-                disabledForegroundColor: Colors.white.withOpacity(0.3),
-                minimumSize: const Size(double.infinity, 52),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12)),
-                elevation: 0,
+              child: N2Button(
+                label: '완료하기 ($_selectedCount)',
+                height: 54,
+                onPressed: _selectedCount == 0 ? null : _complete,
               ),
-              child: Text('완료하기 ($_selectedCount)',
-                  style: const TextStyle(
-                      fontSize: 16, fontWeight: FontWeight.bold)),
-            )),
+            ),
           ),
         ),
       ),
@@ -376,19 +269,20 @@ class _ExercisePickScreenState extends State<ExercisePickScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF1E1225),
+        backgroundColor: N2.creamLight,
         title: Text('\'${ex.name}\' 삭제',
-            style: const TextStyle(color: Colors.white, fontSize: 18)),
+            style: const TextStyle(
+                color: N2.ink, fontSize: 18, fontWeight: FontWeight.w700)),
         content: const Text('운동 목록에서 사라져요.\n이미 남긴 운동 기록과 루틴에 들어 있는 운동은 그대로 남아요.',
-            style: TextStyle(color: Colors.white70)),
+            style: TextStyle(color: N2.inkSub)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('취소', style: TextStyle(color: Colors.white54)),
+            child: const Text('취소', style: TextStyle(color: N2.inkSub)),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('삭제', style: TextStyle(color: Colors.redAccent)),
+            child: const Text('삭제', style: TextStyle(color: N2.red)),
           ),
         ],
       ),
@@ -409,202 +303,244 @@ class _ExercisePickScreenState extends State<ExercisePickScreen> {
       ));
   }
 
-  // 직접 추가 / 수정 겸용 (editing이 있으면 수정)
-  void _showCustomDialog(BuildContext context, {ExerciseModel? editing}) {
+  // 직접 추가 / 수정 겸용 (editing이 있으면 수정). 아래에서 올라오는 시트
+  void _showCustomSheet(BuildContext context, {ExerciseModel? editing}) {
     final isEdit = editing != null;
     final nameController = TextEditingController(text: editing?.name ?? '');
     String selectedTarget = editing?.target ?? '하체';
     bool saving = false;
 
-    showDialog(
+    showModalBottomSheet(
       context: context,
-      barrierColor: Colors.black.withOpacity(0.6),
-      builder: (_) => StatefulBuilder(
-        builder: (context, setState) => Dialog(
-          backgroundColor: Colors.transparent,
-          insetPadding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Container(
-            decoration: BoxDecoration(
-              color: const Color(0xFF1C0E04),
-              borderRadius: BorderRadius.circular(24),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // 헤더
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 28, 24, 0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(isEdit ? '운동 수정' : '운동 추가',
-                          style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 20,
-                              fontWeight: FontWeight.bold)),
-                      const SizedBox(height: 4),
-                      Text(isEdit ? '이름을 바꾸면 예전 기록에도 새 이름으로 보여요' : '직접 운동을 입력해주세요',
-                          style: TextStyle(
-                              color: const Color(0xFFF8C99F).withOpacity(0.5),
-                              fontSize: 13)),
-                    ],
-                  ),
-                ),
-
-                const SizedBox(height: 24),
-
-                // 운동 이름 입력
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  child: TextField(
-                    controller: nameController,
-                    style: const TextStyle(color: Colors.white, fontSize: 15),
-                    decoration: InputDecoration(
-                      hintText: '운동 이름을 입력하세요',
-                      hintStyle: TextStyle(
-                          color: Colors.white.withOpacity(0.25), fontSize: 15),
-                      filled: true,
-                      fillColor: Colors.white.withOpacity(0.06),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: BorderSide.none,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFFFDF4E4),
+      barrierColor: const Color(0x732B1A10),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+        side: BorderSide(color: N2.line),
+      ),
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, setState) => Padding(
+          // 키보드가 올라오면 시트도 같이 올라감
+          padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+          child: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 10, 20, 16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 44,
+                      height: 5,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFCDB89A),
+                        borderRadius: BorderRadius.circular(3),
                       ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: const BorderSide(
-                            color: Color(0xFFEF7910), width: 1.5),
-                      ),
-                      contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 16, vertical: 14),
                     ),
                   ),
-                ),
-
-                const SizedBox(height: 20),
-
-                // 타겟 부위
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  const SizedBox(height: 14),
+                  Text(isEdit ? '운동 수정' : '운동 직접 추가',
+                      style: const TextStyle(
+                          fontSize: 19,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.3,
+                          color: N2.ink)),
+                  const SizedBox(height: 2),
+                  Text(isEdit ? '이름을 바꾸면 예전 기록에도 새 이름으로 보여요' : '목록에 없는 운동을 만들어요',
+                      style: const TextStyle(
+                          fontSize: 13, fontWeight: FontWeight.w500, color: N2.inkSub)),
+                  const SizedBox(height: 16),
+                  const Text('운동 이름',
+                      style: TextStyle(
+                          fontSize: 14, fontWeight: FontWeight.w700, color: N2.ink)),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: nameController,
+                    autofocus: !isEdit,
+                    style: const TextStyle(
+                        fontSize: 15, fontWeight: FontWeight.w500, color: N2.ink),
+                    cursorColor: N2.ink,
+                    decoration: n2InputDecoration(hint: '예) 케틀벨 스윙'),
+                  ),
+                  const SizedBox(height: 16),
+                  const Text('부위',
+                      style: TextStyle(
+                          fontSize: 14, fontWeight: FontWeight.w700, color: N2.ink)),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
                     children: [
-                      Text('부위 선택',
-                          style: TextStyle(
-                              color: Colors.white.withOpacity(0.4),
-                              fontSize: 12,
-                              fontWeight: FontWeight.w500,
-                              letterSpacing: 0.5)),
-                      const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: ['하체', '가슴', '등', '어깨', '팔'].map((t) {
-                          final isSelected = selectedTarget == t;
-                          return GestureDetector(
-                            onTap: () => setState(() => selectedTarget = t),
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 150),
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 16, vertical: 8),
-                              decoration: BoxDecoration(
-                                color: isSelected
-                                    ? const Color(0xFFEF7910)
-                                    : Colors.white.withOpacity(0.06),
-                                borderRadius: BorderRadius.circular(100),
-                              ),
-                              child: Text(t,
-                                  style: TextStyle(
-                                    color: isSelected
-                                        ? Colors.black
-                                        : Colors.white.withOpacity(0.5),
-                                    fontSize: 13,
-                                    fontWeight: isSelected
-                                        ? FontWeight.bold
-                                        : FontWeight.normal,
-                                  )),
-                            ),
-                          );
-                        }).toList(),
-                      ),
+                      for (final t in _bodyParts)
+                        N2Chip(
+                          label: t,
+                          height: 36,
+                          selected: selectedTarget == t,
+                          onTap: () => setState(() => selectedTarget = t),
+                        ),
                     ],
                   ),
-                ),
-
-                const SizedBox(height: 28),
-
-                // 구분선
-                Divider(height: 1, color: Colors.white.withOpacity(0.06)),
-
-                // 버튼 영역
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-                  child: Row(
+                  const SizedBox(height: 20),
+                  Row(
                     children: [
                       Expanded(
-                        child: TextButton(
+                        child: N2Button(
+                          label: '취소',
+                          kind: N2ButtonKind.cream,
                           onPressed: () => Navigator.pop(context),
-                          style: TextButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(vertical: 14),
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14)),
-                          ),
-                          child: Text('취소',
-                              style: TextStyle(
-                                  color: Colors.white.withOpacity(0.4),
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w500)),
                         ),
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: 10),
                       Expanded(
                         flex: 2,
-                        child: ElevatedButton(
+                        child: N2Button(
+                          label: isEdit ? '수정하기' : '추가하기',
+                          kind: N2ButtonKind.orange,
                           onPressed: saving
                               ? null
                               : () async {
-                            final name = nameController.text.trim();
-                            if (name.isEmpty) return;
-                            final provider = context.read<RoutineProvider>();
-                            if (!isEdit) {
-                              await provider.addCustomExercise(name, selectedTarget);
-                              if (context.mounted) Navigator.pop(context);
-                              return;
-                            }
-                            setState(() => saving = true);
-                            final updated = await provider.updateCustomExercise(
-                                editing.id, name, selectedTarget);
-                            if (!context.mounted) return;
-                            if (updated == null) {
-                              setState(() => saving = false);
-                              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                                content: Text('수정에 실패했어요. 잠시 후 다시 시도해주세요.'),
-                                backgroundColor: Colors.red,
-                                duration: Duration(seconds: 2),
-                              ));
-                              return;
-                            }
-                            // 이 화면에서 골라 둔 운동도 새 이름으로
-                            final idx = _localSelected.indexWhere((e) => e.id == updated.id);
-                            if (idx >= 0) _localSelected[idx] = updated;
-                            Navigator.pop(context);
-                          },
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFFEF7910),
-                            foregroundColor: Colors.black,
-                            padding: const EdgeInsets.symmetric(vertical: 14),
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14)),
-                            elevation: 0,
-                          ),
-                          child: Text(isEdit ? '수정하기' : '추가하기',
-                              style: const TextStyle(
-                                  fontWeight: FontWeight.bold, fontSize: 15)),
+                                  final name = nameController.text.trim();
+                                  if (name.isEmpty) return;
+                                  final provider = context.read<RoutineProvider>();
+                                  if (!isEdit) {
+                                    await provider.addCustomExercise(name, selectedTarget);
+                                    if (context.mounted) Navigator.pop(context);
+                                    return;
+                                  }
+                                  setState(() => saving = true);
+                                  final updated = await provider.updateCustomExercise(
+                                      editing.id, name, selectedTarget);
+                                  if (!context.mounted) return;
+                                  if (updated == null) {
+                                    setState(() => saving = false);
+                                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                                      content: Text('수정에 실패했어요. 잠시 후 다시 시도해주세요.'),
+                                      backgroundColor: Colors.red,
+                                      duration: Duration(seconds: 2),
+                                    ));
+                                    return;
+                                  }
+                                  // 이 화면에서 골라 둔 운동도 새 이름으로
+                                  final idx =
+                                      _localSelected.indexWhere((e) => e.id == updated.id);
+                                  if (idx >= 0) _localSelected[idx] = updated;
+                                  Navigator.pop(context);
+                                },
                         ),
                       ),
                     ],
                   ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 운동 카드: 이름·부위 | (내 운동이면 ⋮) | ✓ 또는 +
+class _ExerciseCard extends StatelessWidget {
+  final ExerciseModel exercise;
+  final bool selected;
+  final bool alreadyAdded;
+  final VoidCallback onTap;
+  final ValueChanged<String> onMenu;
+  const _ExerciseCard({
+    required this.exercise,
+    required this.selected,
+    required this.alreadyAdded,
+    required this.onTap,
+    required this.onMenu,
+  });
+
+  static const _selectedGradient = LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [Color(0xFFFFEBCB), Color(0xFFFBD9A6), Color(0xFFFBD9A6)],
+    stops: [0, 0.55, 1],
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final ex = exercise;
+    final on = selected && !alreadyAdded;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: alreadyAdded ? null : onTap,
+        child: Opacity(
+          opacity: alreadyAdded ? 0.55 : 1,
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+            decoration: N2.box(
+              gradient: on ? _selectedGradient : N2.creamGradient,
+              borderWidth: on ? 1.5 : 1,
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(ex.name,
+                          style: const TextStyle(
+                              fontSize: 16, fontWeight: FontWeight.w700, color: N2.ink)),
+                      const SizedBox(height: 1),
+                      Text(ex.isCustom ? '${ex.target} · 내 운동' : ex.target,
+                          style: const TextStyle(
+                              fontSize: 12, fontWeight: FontWeight.w500, color: N2.inkSub)),
+                    ],
+                  ),
                 ),
+                // 내가 추가한 운동만 수정·삭제 메뉴
+                if (ex.isCustom)
+                  PopupMenuButton<String>(
+                    icon: const Icon(Icons.more_vert, color: N2.inkSub, size: 20),
+                    color: N2.creamLight,
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(
+                          value: 'edit',
+                          child: Text('수정', style: TextStyle(color: N2.ink))),
+                      PopupMenuItem(
+                          value: 'delete',
+                          child: Text('삭제', style: TextStyle(color: N2.red))),
+                    ],
+                    onSelected: onMenu,
+                  ),
+                if (alreadyAdded)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: N2.chip,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0xFFCDB89A)),
+                    ),
+                    child: const Text('추가됨',
+                        style: TextStyle(fontSize: 12, color: N2.inkSub)),
+                  )
+                else
+                  Container(
+                    width: 32,
+                    height: 32,
+                    decoration: on
+                        ? const BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: N2.orangeGradient,
+                            border: Border.fromBorderSide(BorderSide(color: N2.line)),
+                          )
+                        : const BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: Color(0xFFFFF8EC),
+                            border: Border.fromBorderSide(BorderSide(color: N2.line)),
+                          ),
+                    child: Icon(on ? Icons.check_rounded : Icons.add_rounded,
+                        size: 20, color: N2.ink),
+                  ),
               ],
             ),
           ),

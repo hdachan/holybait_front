@@ -10,6 +10,7 @@ import '../../quest/screens/quest_sheet.dart';
 import '../../quest/provider/quest_provider.dart';
 import '../../../core/widgets/press_bounce.dart';
 import '../../../core/widgets/n2.dart';
+import '../widgets/stat_detail_sheet.dart';
 
 /// 캐릭터 (2026-12-06 시안 N2)
 /// 레벨 깃발 + 경험치 막대 / 왼쪽 상점, 오른쪽 가방·퀘스트 / 캐릭터(누르면 통통 + 하트) /
@@ -602,6 +603,22 @@ class _StatsStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 누르면 세부 스탯 (시작보다 +얼마, 만렙까지 %). 손가락을 대면 꾹 눌림 (착용하기와 같은 '꾹 버튼')
+    return PressBounce(
+      style: PressStyles.wood,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => showStatDetailSheet(context, stat),
+        child: Semantics(
+          button: true,
+          label: '세부 스탯 보기',
+          child: _strip(),
+        ),
+      ),
+    );
+  }
+
+  Widget _strip() {
     return SizedBox(
       height: 52,
       child: Stack(
@@ -664,20 +681,18 @@ class _StatsStrip extends StatelessWidget {
     );
   }
 
+  // 예전엔 칸마다 이름 말풍선(Tooltip)이 떴는데, 이제 띠 전체를 누르면 세부 스탯이 뜸
   Widget _stat(String icon, String name, String value) => Expanded(
-        child: Tooltip(
-          message: name,
-          triggerMode: TooltipTriggerMode.tap,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Image.asset(icon, width: 26, height: 26, fit: BoxFit.contain),
-              const SizedBox(width: 6),
-              Text(value,
-                  style: const TextStyle(
-                      fontSize: 15, fontWeight: FontWeight.w900, color: N2.ink)),
-            ],
-          ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Image.asset(icon,
+                width: 26, height: 26, fit: BoxFit.contain, semanticLabel: name),
+            const SizedBox(width: 6),
+            Text(value,
+                style: const TextStyle(
+                    fontSize: 15, fontWeight: FontWeight.w900, color: N2.ink)),
+          ],
         ),
       );
 }

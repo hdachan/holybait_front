@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../data/datasources/item_remote_ds.dart';
 import '../../../data/models/item_model.dart';
 import '../../bag/widgets/effect_widgets.dart';
+import '../../../core/widgets/n2.dart';
 
 /// 상점의 공격 이펙트 판매 칸: 아직 없는 이펙트만. 누르면 미리보기 + 구매 버튼
 /// 구매(인앱결제)는 다음 단계 — 지금은 "구매 준비 중"
@@ -61,11 +62,8 @@ class _EffectShopSectionState extends State<EffectShopSection> {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: const Color(0xFF0D0A1A).withOpacity(0.70),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFF8B5E3C).withOpacity(0.5)),
-      ),
+      // 2026-12-08 상점 N2(갑판 시장): 크림 바탕 위 진한 갈색 카드 (이펙트 카드가 어두워서 어울리게)
+      decoration: N2.box(gradient: N2.brownCardGradient, radius: 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -74,12 +72,12 @@ class _EffectShopSectionState extends State<EffectShopSection> {
               Icon(Icons.auto_awesome, color: effectAccent, size: 18),
               SizedBox(width: 6),
               Text('공격 이펙트',
-                  style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700)),
+                  style: TextStyle(color: N2.cream, fontSize: 16, fontWeight: FontWeight.w700)),
             ],
           ),
           const SizedBox(height: 4),
           const Text('눌러서 미리 볼 수 있어요. 모습만 바뀌고 능력치는 그대로예요.',
-              style: TextStyle(color: Colors.white54, fontSize: 12)),
+              style: TextStyle(color: Color(0xFFD9BD95), fontSize: 12)),
           const SizedBox(height: 12),
           _body(),
         ],

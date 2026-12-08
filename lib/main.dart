@@ -8,6 +8,7 @@ import 'features/currency/provider/currency_provider.dart';
 import 'features/step/step_provider.dart';
 import 'features/planet/provider/planet_provider.dart';
 import 'features/quest/provider/quest_provider.dart';
+import 'features/workout_result/streak_provider.dart';
 import 'router.dart';
 import 'core/push/push_service.dart';
 import 'core/update/app_update.dart';
@@ -43,6 +44,7 @@ class HolyHabitApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => StepProvider()),
         ChangeNotifierProvider(create: (_) => PlanetProvider()),
         ChangeNotifierProvider(create: (_) => QuestProvider()),
+        ChangeNotifierProvider(create: (_) => StreakProvider()),
       ],
       child: MaterialApp.router(
         title: 'HolyHabit',

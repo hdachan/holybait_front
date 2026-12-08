@@ -2,13 +2,21 @@
 
 class WorkoutSummaryModel {
   final int thisWeekCount;
+
+  /// 지금 연속 운동 (운동한 날만 셈, 이틀 연속 쉬면 끊김. 2026-12-07 서버 규칙)
   final int streakDays;
   final int totalExercises;
+  final int bestStreakDays;
+
+  /// 마지막 운동 날짜 "yyyy-MM-dd" (없으면 null)
+  final String? lastWorkoutDate;
 
   WorkoutSummaryModel({
     required this.thisWeekCount,
     required this.streakDays,
     required this.totalExercises,
+    this.bestStreakDays = 0,
+    this.lastWorkoutDate,
   });
 
   factory WorkoutSummaryModel.fromJson(Map<String, dynamic> json) =>
@@ -16,7 +24,42 @@ class WorkoutSummaryModel {
         thisWeekCount: json['thisWeekCount'] ?? 0,
         streakDays: json['streakDays'] ?? 0,
         totalExercises: json['totalExercises'] ?? 0,
+        bestStreakDays: json['bestStreakDays'] ?? 0,
+        lastWorkoutDate: json['lastWorkoutDate']?.toString(),
       );
+}
+
+/// 운동 결과(통계·리포트) 화면용: 운동 기록 1개 (GET /workouts/days)
+class WorkoutDayEntry {
+  final DateTime date; // 날짜만 (자정 기준)
+  final int hour; // 처음 저장한 시각의 '시' (시간대 통계용)
+  final int exerciseId;
+  final String exerciseName;
+  final String target;
+
+  /// 저장할 때 쓴 루틴. 루틴을 고치거나 지워서 연결이 끊겼으면 null
+  final String? routineName;
+
+  WorkoutDayEntry({
+    required this.date,
+    required this.hour,
+    required this.exerciseId,
+    required this.exerciseName,
+    required this.target,
+    this.routineName,
+  });
+
+  factory WorkoutDayEntry.fromJson(Map<String, dynamic> json) {
+    final time = (json['time'] ?? '00:00').toString();
+    return WorkoutDayEntry(
+      date: DateTime.parse(json['date'].toString()),
+      hour: int.tryParse(time.split(':').first) ?? 0,
+      exerciseId: json['exerciseId'],
+      exerciseName: json['exerciseName'] ?? '',
+      target: json['target'] ?? '',
+      routineName: json['routineName']?.toString(),
+    );
+  }
 }
 
 class WorkoutHistoryModel {

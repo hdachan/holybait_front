@@ -37,6 +37,13 @@ class CharacterStatModel {
   final int maxHp;
   final double? doubleAttackChance; // 더블어택 확률 (0.1 = 10%), 예전 서버면 null
 
+  // 세부 스탯용 (예전 서버면 null → 화면에서 '-')
+  final int? baseAtk;
+  final int? baseDef;
+  final int? baseHp;
+  final List<int>? growth; // {atkMin, atkMax, defMin, defMax, hpMin, hpMax}
+  final int? maxLevel;
+
   CharacterStatModel({
     required this.statId, required this.characterId,
     required this.characterName, this.imageKey,
@@ -45,10 +52,14 @@ class CharacterStatModel {
     required this.atk, required this.def,
     required this.hp, required this.maxHp,
     this.doubleAttackChance,
+    this.baseAtk, this.baseDef, this.baseHp, this.growth, this.maxLevel,
   });
 
   double get expProgress => (exp / requiredExp).clamp(0.0, 1.0);
 
+  bool get hasGrowthInfo =>
+      baseAtk != null && baseDef != null && baseHp != null &&
+      growth != null && growth!.length == 6 && maxLevel != null;
   factory CharacterStatModel.fromJson(Map<String, dynamic> json) =>
       CharacterStatModel(
         statId: json['statId'],
@@ -64,6 +75,11 @@ class CharacterStatModel {
         hp: json['hp'],
         maxHp: json['maxHp'],
         doubleAttackChance: (json['doubleAttackChance'] as num?)?.toDouble(),
+        baseAtk: json['baseAtk'],
+        baseDef: json['baseDef'],
+        baseHp: json['baseHp'],
+        growth: (json['growth'] as List?)?.map((e) => (e as num).toInt()).toList(),
+        maxLevel: json['maxLevel'],
       );
 }
 
@@ -147,6 +163,11 @@ class BattleConfirmResult {
   final int newAtk;
   final int newDef;
   final int newMaxHp;
+  // 레벨업 전 값 (예전 서버면 null → 팝업에 +얼마 없이 새 값만)
+  final int? prevLevel;
+  final int? prevAtk;
+  final int? prevDef;
+  final int? prevMaxHp;
   final String? droppedCharacterName;
   final String? droppedCharacterImageKey;
 
@@ -155,6 +176,7 @@ class BattleConfirmResult {
     required this.levelsGained, required this.newLevel, required this.newExp,
     required this.requiredExp, required this.newAtk, required this.newDef,
     required this.newMaxHp,
+    this.prevLevel, this.prevAtk, this.prevDef, this.prevMaxHp,
     this.droppedCharacterName,
     this.droppedCharacterImageKey,
   });
@@ -170,6 +192,8 @@ class BattleConfirmResult {
         newLevel: json['newLevel'], newExp: json['newExp'],
         requiredExp: json['requiredExp'], newAtk: json['newAtk'],
         newDef: json['newDef'], newMaxHp: json['newMaxHp'],
+        prevLevel: json['prevLevel'], prevAtk: json['prevAtk'],
+        prevDef: json['prevDef'], prevMaxHp: json['prevMaxHp'],
         droppedCharacterName: json['droppedCharacterName'],
         droppedCharacterImageKey: json['droppedCharacterImageKey'],
       );

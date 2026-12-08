@@ -51,6 +51,9 @@ class RoutineRepository {
   Future<WorkoutSummaryModel> getWorkoutSummary() =>
       _remote.getWorkoutSummary();
 
+  Future<List<WorkoutDayEntry>> getWorkoutDays(DateTime from, DateTime to) =>
+      _remote.getWorkoutDays(from, to);
+
   // 운동 기록 — 종목 목록
   Future<List<WorkoutHistoryModel>> getExerciseHistory() =>
       _remote.getExerciseHistory();

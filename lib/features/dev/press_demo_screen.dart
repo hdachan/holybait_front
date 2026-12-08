@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../core/widgets/press_bounce.dart';
-import 'press_demo_real_ui.dart';
 
 /// 개발용: 버튼 눌림 효과 시안 비교 (실제 화면에는 아직 안 넣음)
 /// 들어가는 곳: 로그인 화면 '🛠 연출 미리보기' → 위 '버튼 ▶' (디버그 빌드 또는 DEV_TOOLS=true)
@@ -24,7 +23,6 @@ class _PressDemoScreenState extends State<PressDemoScreen> {
   double _cardRatio = 0.5; // 카드는 버튼보다 덜 (0.5 = 절반)
   bool _haptic = false;
   bool _on = true;
-  bool _real = true; // 실제 화면 UI로 보기
   int _tab = 0;
   int _count = 0;
 
@@ -110,33 +108,7 @@ class _PressDemoScreenState extends State<PressDemoScreen> {
                 activeColor: _orange,
                 onChanged: (v) => setState(() => _haptic = v)),
           ]),
-
-          // 실제 화면 / 기본 모양 고르기
-          Row(children: [
-            for (final (v, label) in [(true, '실제 화면 UI'), (false, '기본 모양')]) ...[
-              ChoiceChip(
-                label: Text(label),
-                selected: _real == v,
-                showCheckmark: false,
-                onSelected: (_) => setState(() => _real = v),
-                backgroundColor: const Color(0xFF2A2230),
-                selectedColor: Colors.white,
-                labelStyle: TextStyle(color: _real == v ? Colors.black : Colors.white, fontSize: 12),
-                side: BorderSide.none,
-                visualDensity: VisualDensity.compact,
-              ),
-              const SizedBox(width: 6),
-            ],
-          ]),
-          if (_real)
-            PressDemoRealUi(
-              btn: _btnFx,
-              card: _cardFx,
-              tabPop: (child, key) =>
-                  _on ? _TabPop(key: key, style: _style(1), child: child) : child,
-              onTap: _tap,
-            )
-          else ...[
+          ...[
           _title('🥇 보상·결정 버튼'),
           _btnFx(_bigButton('탐험하기', _orange, Colors.black)),
           const SizedBox(height: 12),

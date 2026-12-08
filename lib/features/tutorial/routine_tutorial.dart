@@ -30,7 +30,7 @@ class RoutineTutorial extends ChangeNotifier {
     TutorialStep('home_fab', '＋ 버튼을 눌러\n새 루틴을 만들어요', advanceOn: 'form_opened'),
     TutorialStep('form_name', '루틴 이름을 적어 주세요\n(예: 가슴 운동)',
         canNextKey: 'form_name', interactive: true, pad: 0, radius: 12),
-    TutorialStep('form_pick', '\'불러오기\'를 눌러\n루틴에 넣을 운동을 골라요', advanceOn: 'pick_opened'),
+    TutorialStep('form_pick', '\'운동 추가하기\'를 눌러\n루틴에 넣을 운동을 골라요', advanceOn: 'pick_opened'),
     TutorialStep('pick_list', '운동을 눌러서 2개 이상 골라요\n(뒤에서 2개를 묶어 볼 거예요)',
         canNextKey: 'pick_list', interactive: true),
     TutorialStep('pick_done', '다 골랐으면\n완료하기를 눌러요', advanceOn: 'pick_closed'),

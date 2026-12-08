@@ -104,6 +104,17 @@ class RoutineRemoteDataSource {
     return WorkoutSummaryModel.fromJson(res.data);
   }
 
+  // 운동 결과 화면: from ~ to (둘 다 포함, 최대 100일) 운동 기록
+  Future<List<WorkoutDayEntry>> getWorkoutDays(DateTime from, DateTime to) async {
+    String d(DateTime x) =>
+        '${x.year}-${x.month.toString().padLeft(2, '0')}-${x.day.toString().padLeft(2, '0')}';
+    final res = await _dio.get('/workouts/days',
+        queryParameters: {'from': d(from), 'to': d(to)});
+    return (res.data as List)
+        .map((e) => WorkoutDayEntry.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
   // 내가 운동한 종목 목록
   Future<List<WorkoutHistoryModel>> getExerciseHistory() async {
     final res = await _dio.get('/workouts/exercises');

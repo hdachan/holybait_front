@@ -259,81 +259,82 @@ class _BattleScreenState extends State<BattleScreen>
     );
   }
 
-  // 레벨업 연출 다이얼로그
+  // 레벨업 팝업 (임시 디자인, N2 색. 2026-12-08)
+  // "공격 37 → 40 (+3)" — 레벨업 전 값은 서버 prevAtk 등 (예전 서버면 새 값만)
   Future<void> _showLevelUpDialog(BattleConfirmResult result) async {
+    final fromLevel = result.prevLevel ?? (result.newLevel - result.levelsGained);
     await showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (_) => Dialog(
+      barrierColor: const Color(0x8C2B1A10),
+      builder: (ctx) => Dialog(
         backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 32),
         child: Container(
-          padding: const EdgeInsets.all(28),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFF2C1654), Color(0xFF1A2A4A)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(
-                color: Colors.amber.withOpacity(0.6), width: 2),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.amber.withOpacity(0.3),
-                blurRadius: 30,
-                spreadRadius: 5,
-              )
-            ],
-          ),
+          padding: const EdgeInsets.fromLTRB(20, 22, 20, 18),
+          decoration: N2.box(radius: 24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text('⬆️', style: TextStyle(fontSize: 52)),
-              const SizedBox(height: 12),
-              const Text('LEVEL UP!',
-                  style: TextStyle(
-                      color: Colors.amber,
-                      fontSize: 28,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 2)),
-              const SizedBox(height: 16),
-              Text(
-                'Lv.${result.newLevel - result.levelsGained} → Lv.${result.newLevel}',
-                style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 16),
               Container(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
+                decoration: N2.box(gradient: N2.orangeGradient, radius: 14),
+                child: const Text('LEVEL UP!',
+                    style: TextStyle(
+                        color: N2.ink,
+                        fontSize: 24,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 1.5)),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text('Lv $fromLevel',
+                      style: const TextStyle(
+                          color: N2.inkSub,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700)),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 10),
+                    child: Icon(Icons.arrow_forward_rounded,
+                        color: N2.inkSub, size: 20),
+                  ),
+                  Text('Lv ${result.newLevel}',
+                      style: const TextStyle(
+                          color: N2.green,
+                          fontSize: 24,
+                          fontWeight: FontWeight.w900)),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.08),
-                  borderRadius: BorderRadius.circular(12),
+                  color: const Color(0xFFFFF8EC),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: N2.line.withOpacity(0.4)),
                 ),
                 child: Column(
                   children: [
-                    _statRow('⚔️ 공격력', result.newAtk),
-                    const SizedBox(height: 6),
-                    _statRow('🛡️ 방어력', result.newDef),
-                    const SizedBox(height: 6),
-                    _statRow('❤️ 최대 HP', result.newMaxHp),
+                    _levelStatRow('assets/images/n2/icon_sword.png', '공격',
+                        result.prevAtk, result.newAtk),
+                    const SizedBox(height: 8),
+                    _levelStatRow('assets/images/n2/icon_leaf_medal.png', '방어',
+                        result.prevDef, result.newDef),
+                    const SizedBox(height: 8),
+                    _levelStatRow('assets/images/n2/heart.png', '체력',
+                        result.prevMaxHp, result.newMaxHp),
                   ],
                 ),
               ),
-              const SizedBox(height: 20),
-              ElevatedButton(
-                onPressed: () => Navigator.pop(context),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.amber,
-                  foregroundColor: Colors.black,
-                  minimumSize: const Size(double.infinity, 46),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12)),
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                child: N2Button(
+                  label: '계속하기',
+                  onPressed: () => Navigator.pop(ctx),
                 ),
-                child: const Text('계속하기',
-                    style: TextStyle(
-                        fontWeight: FontWeight.bold, fontSize: 15)),
               ),
             ],
           ),
@@ -342,17 +343,46 @@ class _BattleScreenState extends State<BattleScreen>
     );
   }
 
-  Widget _statRow(String label, int value) {
+  Widget _levelStatRow(String icon, String label, int? before, int after) {
+    final gain = before == null ? null : after - before;
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
+        Image.asset(icon, width: 24, height: 24, fit: BoxFit.contain),
+        const SizedBox(width: 8),
         Text(label,
-            style: const TextStyle(color: Colors.white70, fontSize: 13)),
-        Text('$value',
             style: const TextStyle(
-                color: Colors.amber,
-                fontWeight: FontWeight.bold,
-                fontSize: 13)),
+                color: N2.ink, fontSize: 15, fontWeight: FontWeight.w700)),
+        const Spacer(),
+        if (before != null) ...[
+          Text('$before',
+              style: const TextStyle(
+                  color: N2.inkSub, fontSize: 15, fontWeight: FontWeight.w600)),
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 6),
+            child: Icon(Icons.arrow_forward_rounded, color: N2.inkSub, size: 16),
+          ),
+        ],
+        Text('$after',
+            style: const TextStyle(
+                color: N2.ink, fontSize: 18, fontWeight: FontWeight.w900)),
+        if (gain != null && gain > 0) ...[
+          const SizedBox(width: 8),
+          Container(
+            height: 22,
+            padding: const EdgeInsets.symmetric(horizontal: 7),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: const Color(0xFFE3EFCF),
+              borderRadius: BorderRadius.circular(11),
+              border: Border.all(color: N2.green),
+            ),
+            child: Text('+$gain',
+                style: const TextStyle(
+                    color: Color(0xFF3E6317),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800)),
+          ),
+        ],
       ],
     );
   }

@@ -3,9 +3,12 @@ import '../../../core/widgets/reorder_proxy.dart';
 import 'package:provider/provider.dart';
 import '../provider/routine_provider.dart';
 import '../../../data/models/routine_model.dart';
+import '../../../core/widgets/n2.dart';
+import '../../../core/widgets/press_bounce.dart';
 import 'exercise_pick_screen.dart';
 import '../../tutorial/routine_tutorial.dart';
 
+/// 새로운 루틴 / 루틴 수정 (2026-12-07 시안 N2 routine_add 01)
 class RoutineFormScreen extends StatefulWidget {
   final RoutineModel? routine;
 
@@ -36,226 +39,472 @@ class _RoutineFormScreenState extends State<RoutineFormScreen> {
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final provider = context.watch<RoutineProvider>();
+  void _openPick() => Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const ExercisePickScreen()),
+      );
 
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      appBar: AppBar(
-        backgroundColor: const Color(0xFF160d1f),
-        elevation: 0,
-        iconTheme: const IconThemeData(color: Colors.white),
-        title: Text(
-          isEditMode ? '수정하기' : '새로운 루틴',
-          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-        ),
+  /// 다른 루틴에서 불러오기: 내 루틴 목록 → 고른 루틴의 운동을 뒤에 붙임
+  void _loadFromRoutine() {
+    final provider = context.read<RoutineProvider>();
+    final routines = provider.routines
+        .where((r) => r.id != widget.routine?.id && r.exercises.isNotEmpty)
+        .toList();
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xFFFDF4E4),
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+        side: BorderSide(color: N2.line),
       ),
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-        Image.asset(
-        'assets/images/ui/home_background/home_add_bg.png',
-        fit: BoxFit.cover,
-      ),
-      // 어두운 딤드 오버레이
-      Container(color: Colors.black.withOpacity(0.65)),
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(16),
+      builder: (sheet) => ConstrainedBox(
+        constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(sheet).size.height * 0.7),
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 10, 20, 16),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // 루틴 이름 입력
-                Text('루틴 이름',
+                const _SheetHandle(),
+                const SizedBox(height: 12),
+                const Text('다른 루틴에서 불러오기',
                     style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white.withOpacity(0.8))),
-                const SizedBox(height: 8),
-                TutorialTarget(
-                  id: 'form_name',
-                  canNext: () => _nameController.text.trim().isNotEmpty,
-                  child: Container(
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF0D0A1A).withOpacity(0.88),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                        color: const Color(0xFF8B5E3C).withOpacity(0.5)),
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFFF4A259).withOpacity(0.08),
-                        blurRadius: 12,
-                        spreadRadius: 2,
-                      ),
-                    ],
-                  ),
-                  child: TextField(
-                    controller: _nameController,
-                    style: const TextStyle(color: Colors.white),
-                    decoration: InputDecoration(
-                      hintText: 'ex) 가슴 박살내기',
-                      hintStyle: TextStyle(color: Colors.white.withOpacity(0.3)),
-                      filled: false,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide.none,
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: const BorderSide(
-                            color: Color(0xFFF4A259), width: 1.5),
-                      ),
-                      suffixIcon: _nameController.text.isNotEmpty
-                          ? IconButton(
-                        icon: Icon(Icons.clear,
-                            color: Colors.white.withOpacity(0.4)),
-                        onPressed: () {
-                          _nameController.clear();
-                          setState(() {});
-                        },
-                      )
-                          : null,
+                        fontSize: 19, fontWeight: FontWeight.w700, color: N2.ink)),
+                const SizedBox(height: 2),
+                const Text('고른 루틴의 운동을 아래에 이어서 넣어요',
+                    style: TextStyle(fontSize: 13, color: N2.inkSub)),
+                const SizedBox(height: 14),
+                if (routines.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 24),
+                    child: Text('불러올 루틴이 없어요',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 13, color: N2.inkSub)),
+                  )
+                else
+                  Flexible(
+                    child: ListView.separated(
+                      shrinkWrap: true,
+                      itemCount: routines.length,
+                      separatorBuilder: (_, __) => const SizedBox(height: 8),
+                      itemBuilder: (_, i) {
+                        final r = routines[i];
+                        final names = ([...r.exercises]
+                              ..sort((a, b) => a.orderIndex.compareTo(b.orderIndex)))
+                            .map((e) => e.exerciseName)
+                            .toList();
+                        return GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () {
+                            Navigator.pop(sheet);
+                            final added = provider.addFromRoutine(r);
+                            ScaffoldMessenger.of(context)
+                              ..hideCurrentSnackBar()
+                              ..showSnackBar(SnackBar(
+                                content: Text(added > 0
+                                    ? '\'${r.name}\'에서 운동 $added개를 넣었어요'
+                                    : '이미 모두 들어 있는 운동이에요'),
+                                duration: const Duration(seconds: 2),
+                              ));
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+                            decoration: N2.box(),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(r.name,
+                                          style: const TextStyle(
+                                              fontSize: 16,
+                                              fontWeight: FontWeight.w700,
+                                              color: N2.ink)),
+                                      const SizedBox(height: 2),
+                                      Text(names.join(' · '),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                              fontSize: 12, color: N2.inkSub)),
+                                    ],
+                                  ),
+                                ),
+                                const Icon(Icons.chevron_right_rounded,
+                                    color: N2.line),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
                     ),
-                    onChanged: (_) => setState(() {}),
                   ),
-                )),
-                const SizedBox(height: 20),
-
-                // 운동 불러오기
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text('운동 불러오기',
-                        style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white.withOpacity(0.8))),
-                    TutorialTarget(
-                      id: 'form_pick',
-                      child: TextButton(
-                      onPressed: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => const ExercisePickScreen(),
-                        ),
-                      ),
-                      child: const Text('불러오기',
-                          style: TextStyle(color: Color(0xFFF4A259))),
-                    )),
-                  ],
-                ),
               ],
             ),
           ),
-
-          // 선택된 운동 목록
-          Expanded(
-            child: provider.selectedExercises.isEmpty
-                ? Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.fitness_center,
-                      size: 48, color: Colors.white.withOpacity(0.2)),
-                  const SizedBox(height: 12),
-                  Text('운동을 추가해주세요',
-                      style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white.withOpacity(0.6))),
-                  const SizedBox(height: 4),
-                  Text('나만의 완벽한 운동 루틴을 만들어보세요.',
-                      style: TextStyle(
-                          color: Colors.white.withOpacity(0.3),
-                          fontSize: 13)),
-                ],
-              ),
-            )
-                : ReorderableListView.builder(
-            proxyDecorator: reorderProxyDecorator, // 끌 때 카드 뒤 흰 바탕 없애기
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              itemCount: provider.selectedExercises.length,
-              onReorder: provider.reorderSelected,
-              itemBuilder: (_, i) {
-                final ex = provider.selectedExercises[i];
-                return Container(
-                  key: ValueKey(ex.id),
-                  margin: const EdgeInsets.only(bottom: 8),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF0D0A1A).withOpacity(0.88),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFF8B5E3C).withOpacity(0.5)),
-                  ),
-                  child: ListTile(
-                    leading: Icon(Icons.drag_handle,
-                        color: Colors.white.withOpacity(0.3)),
-                    title: Text(ex.name,
-                        style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white)),
-                    subtitle: Text(ex.target,
-                        style: TextStyle(
-                            color: Colors.white.withOpacity(0.4),
-                            fontSize: 12)),
-                    trailing: IconButton(
-                      icon: Icon(Icons.delete_outline,
-                          color: Colors.white.withOpacity(0.3)),
-                      onPressed: () => provider.toggleExercise(ex),
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-        ],
+        ),
       ),
-    ]),
-
-    // 저장 버튼
-    bottomNavigationBar: Container(
-    color: const Color(0xFF160d1f),
-    child: SafeArea(
-    child: Padding(
-    padding: const EdgeInsets.all(16),
-    child: TutorialTarget(
-    id: 'form_save',
-    child: ElevatedButton(
-    onPressed: _nameController.text.trim().isEmpty ||
-    provider.selectedExercises.isEmpty
-    ? null
-        : () async {
-    final name = _nameController.text.trim();
-    bool success;
-    if (isEditMode) {
-    success = await provider.updateRoutine(
-    widget.routine!.id, name);
-    } else {
-    success = await provider.createRoutine(name);
-    if (success && provider.routines.isNotEmpty) {
-    RoutineTutorial.instance
-        .event('routine_created', id: provider.routines.first.id);
-    }
-    }
-    if (success && context.mounted) Navigator.pop(context);
-    },
-    style: ElevatedButton.styleFrom(
-    backgroundColor: const Color(0xFFF4A259),
-    foregroundColor: Colors.black,
-    disabledBackgroundColor: Colors.white.withOpacity(0.1),
-    minimumSize: const Size(double.infinity, 52),
-    shape: RoundedRectangleBorder(
-    borderRadius: BorderRadius.circular(12)),
-    elevation: 0,
-    ),
-    child: Text(
-    isEditMode ? '업데이트하기' : '저장하기',
-    style: const TextStyle(
-    fontSize: 16, fontWeight: FontWeight.bold),
-    ),
-    )),
-    ),
-    ),
-    ),
     );
   }
+
+  @override
+  Widget build(BuildContext context) {
+    final provider = context.watch<RoutineProvider>();
+    final selected = provider.selectedExercises;
+
+    return Scaffold(
+      backgroundColor: N2.bg,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // 제목
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+              child: Row(
+                children: [
+                  const N2BackButton(),
+                  const SizedBox(width: 12),
+                  Text(isEditMode ? '루틴 수정' : '새로운 루틴',
+                      style: const TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.4,
+                          color: N2.ink)),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text('루틴 이름',
+                      style: TextStyle(
+                          fontSize: 14, fontWeight: FontWeight.w700, color: N2.ink)),
+                  const SizedBox(height: 8),
+                  TutorialTarget(
+                    id: 'form_name',
+                    canNext: () => _nameController.text.trim().isNotEmpty,
+                    child: TextField(
+                      controller: _nameController,
+                      style: const TextStyle(
+                          fontSize: 15, fontWeight: FontWeight.w500, color: N2.ink),
+                      cursorColor: N2.ink,
+                      decoration: n2InputDecoration(
+                        hint: '예) 가슴 박살내기',
+                        suffix: _nameController.text.isNotEmpty
+                            ? IconButton(
+                                icon: const Icon(Icons.close_rounded,
+                                    size: 20, color: N2.inkSub),
+                                onPressed: () {
+                                  _nameController.clear();
+                                  setState(() {});
+                                },
+                              )
+                            : null,
+                      ),
+                      onChanged: (_) => setState(() {}),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  Row(
+                    children: [
+                      Text.rich(TextSpan(children: [
+                        const TextSpan(
+                            text: '운동 ',
+                            style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: N2.ink)),
+                        TextSpan(
+                            text: '${selected.length}개',
+                            style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w500,
+                                color: N2.inkSub)),
+                      ])),
+                      const Spacer(),
+                      PressBounce(
+                        style: PressStyles.round,
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: _loadFromRoutine,
+                          child: Container(
+                            height: 32,
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            decoration: N2.box(radius: 10),
+                            child: const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.playlist_add_rounded,
+                                    size: 16, color: N2.ink),
+                                SizedBox(width: 4),
+                                Text('다른 루틴에서 불러오기',
+                                    style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: N2.ink)),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                ],
+              ),
+            ),
+
+            // 고른 운동 (없으면 점선 칸 + 미어캣)
+            Expanded(
+              child: selected.isEmpty
+                  ? Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                      child: _EmptyBox(onAdd: _openPick),
+                    )
+                  : ReorderableListView.builder(
+                      proxyDecorator: reorderProxyDecorator, // 끌 때 카드 뒤 흰 바탕 없애기
+                      padding: const EdgeInsets.fromLTRB(16, 2, 16, 16),
+                      itemCount: selected.length,
+                      onReorder: provider.reorderSelected,
+                      footer: Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: TutorialTarget(
+                          id: 'form_pick',
+                          child: _AddMoreButton(onTap: _openPick),
+                        ),
+                      ),
+                      itemBuilder: (_, i) {
+                        final ex = selected[i];
+                        return Padding(
+                          key: ValueKey(ex.id),
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: Container(
+                            padding: const EdgeInsets.fromLTRB(8, 10, 4, 10),
+                            decoration: N2.box(),
+                            child: Row(
+                              children: [
+                                const Icon(Icons.drag_indicator_rounded,
+                                    color: Color(0xFFB9A58A)),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(ex.name,
+                                          style: const TextStyle(
+                                              fontSize: 16,
+                                              fontWeight: FontWeight.w700,
+                                              color: N2.ink)),
+                                      Text(ex.target,
+                                          style: const TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w500,
+                                              color: N2.inkSub)),
+                                    ],
+                                  ),
+                                ),
+                                IconButton(
+                                  icon: const Icon(Icons.close_rounded,
+                                      color: N2.inkSub, size: 20),
+                                  onPressed: () => provider.toggleExercise(ex),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
+      ),
+
+      // 저장 버튼
+      bottomNavigationBar: Container(
+        decoration: const BoxDecoration(
+          color: N2.bg,
+          border: Border(top: BorderSide(color: Color(0xFFE6D6BE))),
+        ),
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+            child: TutorialTarget(
+              id: 'form_save',
+              child: N2Button(
+                label: isEditMode ? '업데이트하기' : '저장하기',
+                kind: N2ButtonKind.orange,
+                height: 54,
+                onPressed: _nameController.text.trim().isEmpty || selected.isEmpty
+                    ? null
+                    : () async {
+                        final name = _nameController.text.trim();
+                        bool success;
+                        if (isEditMode) {
+                          success =
+                              await provider.updateRoutine(widget.routine!.id, name);
+                        } else {
+                          success = await provider.createRoutine(name);
+                          if (success && provider.routines.isNotEmpty) {
+                            RoutineTutorial.instance.event('routine_created',
+                                id: provider.routines.first.id);
+                          }
+                        }
+                        if (success && context.mounted) Navigator.pop(context);
+                      },
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 운동이 없을 때: 점선 칸 + 돋보기 미어캣 + 운동 추가하기
+class _EmptyBox extends StatelessWidget {
+  final VoidCallback onAdd;
+  const _EmptyBox({required this.onAdd});
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      foregroundPainter: _DashedRRectPainter(), // 바탕색 위에 점선
+      child: Container(
+        width: double.infinity,
+        decoration: BoxDecoration(
+          color: const Color(0xFFFAF3E8),
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: SingleChildScrollView(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 300),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const SizedBox(height: 12),
+                Image.asset('assets/images/n2/meerkat_magnifier.png', height: 150),
+                const SizedBox(height: 12),
+                const Text('운동을 추가해주세요',
+                    style: TextStyle(
+                        fontSize: 17, fontWeight: FontWeight.w700, color: N2.ink)),
+                const SizedBox(height: 6),
+                const Text('나만의 운동 루틴을 만들어보세요',
+                    style: TextStyle(
+                        fontSize: 13, fontWeight: FontWeight.w500, color: N2.inkSub)),
+                const SizedBox(height: 22),
+                TutorialTarget(
+                  id: 'form_pick',
+                  child: PressBounce(
+                    style: PressStyles.reward,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: onAdd,
+                      child: Container(
+                        height: 48,
+                        padding: const EdgeInsets.symmetric(horizontal: 22),
+                        decoration: N2.box(gradient: N2.orangeGradient, radius: 14),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.add_rounded, size: 20, color: N2.ink),
+                            SizedBox(width: 6),
+                            Text('운동 추가하기',
+                                style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w700,
+                                    color: N2.ink)),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 32),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 운동이 있을 때 목록 맨 아래: 점선 '+ 운동 추가하기'
+class _AddMoreButton extends StatelessWidget {
+  final VoidCallback onTap;
+  const _AddMoreButton({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: CustomPaint(
+        painter: _DashedRRectPainter(radius: 16),
+        child: const SizedBox(
+          height: 52,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.add_rounded, size: 20, color: N2.inkSub),
+              SizedBox(width: 4),
+              Text('운동 추가하기',
+                  style: TextStyle(
+                      fontSize: 14, fontWeight: FontWeight.w700, color: N2.inkSub)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SheetHandle extends StatelessWidget {
+  const _SheetHandle();
+
+  @override
+  Widget build(BuildContext context) => Center(
+        child: Container(
+          width: 44,
+          height: 5,
+          decoration: BoxDecoration(
+            color: const Color(0xFFCDB89A),
+            borderRadius: BorderRadius.circular(3),
+          ),
+        ),
+      );
+}
+
+/// 점선 둥근 테두리 (시안 1.5px dashed #CDB89A)
+class _DashedRRectPainter extends CustomPainter {
+  final double radius;
+  _DashedRRectPainter({this.radius = 20});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = const Color(0xFFCDB89A)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5;
+    final path = Path()
+      ..addRRect(RRect.fromRectAndRadius(
+          (Offset.zero & size).deflate(0.75), Radius.circular(radius)));
+    for (final m in path.computeMetrics()) {
+      var d = 0.0;
+      while (d < m.length) {
+        canvas.drawPath(m.extractPath(d, d + 5), paint);
+        d += 9;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DashedRRectPainter old) => old.radius != radius;
 }

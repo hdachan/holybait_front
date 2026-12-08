@@ -8,6 +8,7 @@ import '../../features/planet/provider/planet_provider.dart';
 import '../../features/quest/provider/quest_provider.dart';
 import '../../features/routine/provider/routine_provider.dart';
 import '../../features/step/step_provider.dart';
+import '../../features/workout_result/streak_provider.dart';
 import '../push/push_service.dart';
 import '../../features/tutorial/routine_tutorial.dart';
 
@@ -21,6 +22,7 @@ void resetUserData(BuildContext context) {
   context.read<StepProvider>().reset();
   context.read<PlanetProvider>().reset();
   context.read<QuestProvider>().reset();
+  context.read<StreakProvider>().reset();
   PushService.clear();
   RoutineTutorial.instance.cancel(); // 진행 중이던 따라하기 끄기 (연습 루틴은 계정과 함께 남음)
 }

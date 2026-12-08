@@ -82,8 +82,6 @@ class N2 {
       '<svg viewBox="0 0 24 24"><path d="M12 6.4 C12.2 4.6 13.2 3.2 14.8 2.6" fill="none" stroke="#5A3A20" stroke-width="1.6" stroke-linecap="round"/><path d="M12.8 5.6 C14.6 3.6 17.8 3.8 18.8 5 C17.4 6.9 14.6 7.2 12.8 5.6 Z" fill="#5F8A30" stroke="#5A3A20" stroke-width="1.3" stroke-linejoin="round"/><path d="M12 6.6 C7.2 6.2 3.6 9.6 3.6 14 C3.6 18.6 7.4 21.6 12 21.6 C16.6 21.6 20.4 18.6 20.4 14 C20.4 9.6 16.8 6.2 12 6.6 Z" fill="#F39A4C" stroke="#5A3A20" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 6.8 C13.4 9.8 13.4 18 12 21.4 C16.4 21.4 20.2 18.4 20.2 14 C20.2 9.8 16.6 6.6 12 6.8 Z" fill="#DE7A32"/><path d="M12 7 C11.1 10.6 11.1 17.4 12 21.4" fill="none" stroke="#5A3A20" stroke-width="1" stroke-linecap="round"/><ellipse cx="7.6" cy="11.4" rx="1.6" ry="2.2" transform="rotate(25 7.6 11.4)" fill="#FFFFFF" fill-opacity="0.7"/></svg>';
   static const pebbleSvg =
       '<svg viewBox="0 0 24 24"><path d="M3.4 14.2 C3.2 10.2 7.6 7.4 12.6 7.6 C17.8 7.8 21 10.6 20.7 14 C20.4 17.6 16.4 19.4 11.8 19.2 C7 19 3.6 17.6 3.4 14.2 Z" fill="#A3B1B4" stroke="#5A3A20" stroke-width="1.6" stroke-linejoin="round"/><path d="M4.4 15.6 C6 17.8 9 18.4 11.8 18.4 C15.6 18.5 19 17.2 19.8 15 C17.6 16.4 14.8 16.8 11.8 16.7 C8.8 16.6 6.2 16.3 4.4 15.6 Z" fill="#83959A"/><path d="M7.4 10.6 C9 9.6 11.2 9.2 13.2 9.3" fill="none" stroke="#FFFFFF" stroke-opacity="0.85" stroke-width="1.5" stroke-linecap="round"/><path d="M17.4 4.2 C16.6 5.4 16.2 6.1 16.2 6.6 a1.2 1.2 0 0 0 2.4 0 C18.6 6.1 18.2 5.4 17.4 4.2 Z" fill="#7FC4E0" stroke="#5A3A20" stroke-width="1"/></svg>';
-  static const calendarSvg =
-      '<svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="16.5" rx="2.5" fill="#FDE8C5" stroke="#5A3A20" stroke-width="1.6"/><path d="M3.5 7 a2.5 2.5 0 0 1 2.5 -2.5 H18 a2.5 2.5 0 0 1 2.5 2.5 V9.5 H3.5 Z" fill="#F4A259" stroke="#5A3A20" stroke-width="1.6" stroke-linejoin="round"/><rect x="7" y="2.3" width="2.2" height="4.4" rx="1.1" fill="#2B1A10"/><rect x="14.8" y="2.3" width="2.2" height="4.4" rx="1.1" fill="#2B1A10"/><path d="M7.5 15 L10.5 17.8 L16.5 12" fill="none" stroke="#49711D" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   static const cartSvg =
       '<svg viewBox="0 0 24 24" fill="none" stroke="#5A3A20" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h2l2 11h11l2-8H6"/><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/></svg>';
   static const bagSvg =
@@ -98,6 +96,10 @@ class N2 {
       '<svg viewBox="0 0 58 62"><defs><linearGradient id="lvg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6E9A3A"/><stop offset="0.5" stop-color="#49711D"/><stop offset="1" stop-color="#49711D"/></linearGradient></defs><path d="M5 1 H53 V56 L29 48 L5 56 Z" fill="url(#lvg)" stroke="#5A3A20" stroke-width="0.75" stroke-linejoin="round"/></svg>';
   static const nameplateSvg =
       '<svg viewBox="0 0 216 62"><path d="M8 9 L58 6 L63 12 L70 5 L176 7 L196 6 L203 13 L197 19 L209 26 L200 33 L211 41 L202 48 L207 55 L10 57 L5 45 L9 33 L4 22 Z" transform="translate(0 3)" fill="#5A3A20" fill-opacity="0.35"/><path d="M8 9 L58 6 L63 12 L70 5 L176 7 L196 6 L203 13 L197 19 L209 26 L200 33 L211 41 L202 48 L207 55 L10 57 L5 45 L9 33 L4 22 Z" fill="#C88A55" stroke="#6E4628" stroke-width="2" stroke-linejoin="round"/><circle cx="17" cy="19" r="2.6" fill="#5A3A20"/><circle cx="17" cy="45" r="2.6" fill="#5A3A20"/><circle cx="186" cy="19" r="2.6" fill="#5A3A20"/><circle cx="186" cy="45" r="2.6" fill="#5A3A20"/></svg>';
+
+  /// 불꽃 (연속 운동 · 운동한 날, 시안 home_result)
+  static const flameSvg =
+      '<svg viewBox="0 0 24 24"><path d="M12 2.6 C12.8 5.6 15.6 7.2 17.2 9.6 C18.8 12 19.2 14.2 18.6 16.4 C17.8 19.4 15.2 21.4 12 21.4 C8.8 21.4 6.2 19.4 5.4 16.4 C4.8 14 5.6 11.4 7.4 9.6 C7.6 11.2 8.4 12.2 9.4 12.6 C9 9.2 10.2 5.4 12 2.6 Z" fill="#F07A3A" stroke="#5A3A20" stroke-width="1.3" stroke-linejoin="round"/><path d="M12 10.2 C12.6 12 14.6 13 15.2 15 C15.8 17.4 14.2 19.6 12 19.6 C9.8 19.6 8.2 17.8 8.8 15.6 C9.1 14.6 9.8 13.9 10.5 13.6 C10.6 14.6 11 15.2 11.6 15.4 C11.2 13.6 11.4 11.6 12 10.2 Z" fill="#F8C27C"/><path d="M12 15.2 C12.5 16.2 13.4 16.6 13.4 17.6 C13.4 18.5 12.8 19.1 12 19.1 C11.2 19.1 10.6 18.5 10.6 17.6 C10.6 16.8 11.4 16.2 12 15.2 Z" fill="#FFF6E6"/><path d="M8.6 8.4 C8.2 9.2 8 10 8.1 10.8" fill="none" stroke="#FFFFFF" stroke-opacity="0.55" stroke-width="1.2" stroke-linecap="round"/></svg>';
 
   static Widget svg(String s, double size) =>
       SvgPicture.string(s, width: size, height: size);
@@ -151,7 +153,10 @@ class N2CurrencyRow extends StatelessWidget {
 /// 화면 맨 위 줄: 왼쪽 제목, 오른쪽 재화
 class N2Header extends StatelessWidget {
   final String? title;
-  const N2Header({super.key, this.title});
+
+  /// 제목 대신 왼쪽에 둘 것 (홈 🔥 연속 운동 칩)
+  final Widget? leading;
+  const N2Header({super.key, this.title, this.leading});
 
   @override
   Widget build(BuildContext context) {
@@ -159,6 +164,7 @@ class N2Header extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(18, 16, 18, 0),
       child: Row(
         children: [
+          if (leading != null) leading!,
           if (title != null)
             Text(title!,
                 style: const TextStyle(
@@ -199,6 +205,78 @@ class N2IconButton extends StatelessWidget {
         alignment: Alignment.center,
         decoration: N2.box(radius: radius),
         child: icon,
+      ),
+    );
+  }
+}
+
+/// 글 입력칸 (시안: 연한 크림 + 1px 갈색 선 + 안쪽 그림자 느낌)
+InputDecoration n2InputDecoration({required String hint, Widget? prefix, Widget? suffix}) {
+  OutlineInputBorder border(Color c, double w) => OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: c, width: w),
+      );
+  return InputDecoration(
+    hintText: hint,
+    hintStyle: const TextStyle(
+        fontSize: 15, fontWeight: FontWeight.w500, color: Color(0xFFB9A58A)),
+    filled: true,
+    fillColor: const Color(0xFFFFF8EC),
+    isDense: true,
+    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+    prefixIcon: prefix,
+    suffixIcon: suffix,
+    border: border(N2.line, 1),
+    enabledBorder: border(N2.line, 1),
+    focusedBorder: border(N2.orange, 1.6),
+  );
+}
+
+/// 동그란 알약 칩 (부위 고르기). 고르면 주황
+class N2Chip extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  final double height;
+  final bool check; // 고른 칩 앞에 ✓
+  const N2Chip({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.height = 34,
+    this.check = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Container(
+        height: height,
+        padding: EdgeInsets.fromLTRB(selected && check ? 10 : 14, 0, 14, 0),
+        decoration: selected
+            ? N2.box(gradient: N2.orangeGradient, radius: height / 2, shadow: const [])
+            : BoxDecoration(
+                color: const Color(0xFFFFF8EC),
+                borderRadius: BorderRadius.circular(height / 2),
+                border: Border.all(color: N2.line),
+              ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (selected && check) ...[
+              const Icon(Icons.check_rounded, size: 16, color: N2.ink),
+              const SizedBox(width: 4),
+            ],
+            Text(label,
+                style: TextStyle(
+                    fontSize: height >= 36 ? 14 : 13,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                    color: selected ? N2.ink : N2.line)),
+          ],
+        ),
       ),
     );
   }

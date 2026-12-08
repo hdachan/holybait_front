@@ -4,7 +4,7 @@ import '../home/screens/home_screen.dart';
 import '../character/screens/character_screen.dart';
 import '../settings/screens/settings_screen.dart';
 import '../planet/screens/planet_screen.dart';
-import '../routine/screens/workout_history_screen.dart';
+import '../ai/ai_screen.dart';
 import '../adventure/widgets/pending_battle_dialog.dart';
 import 'provider/main_provider.dart';
 import '../auth/provider/auth_provider.dart';
@@ -25,7 +25,7 @@ class _MainScreenState extends State<MainScreen> {
   static const _screens = [
     HomeScreen(),
     PlanetScreen(),
-    WorkoutHistoryScreen(isTab: true), // 2026-12-02 홈의 '전체 운동 기록 보기'를 탭으로
+    AiScreen(), // 2026-12-07 '기록' 탭 → 'AI' (빈 화면, 사용자가 채울 예정)
     CharacterScreen(),
     SettingsScreen(),
   ];
@@ -90,7 +90,7 @@ class _BottomBar extends StatelessWidget {
   static const _items = [
     _BarItem(icon: 'assets/images/n2/nav_home.png', label: '홈', size: 44),
     _BarItem(icon: 'assets/images/n2/nav_adventure_compass.png', label: '모험', size: 40),
-    _BarItem(svg: N2.calendarSvg, label: '기록', size: 42),
+    _BarItem(text: 'AI', label: 'AI', size: 42), // 아이콘 그림 없음: 글씨로 임시
     _BarItem(icon: 'assets/images/n2/nav_character_face.png', label: '캐릭터', size: 46),
     _BarItem(icon: 'assets/images/n2/nav_settings_gear.png', label: '설정', size: 42),
   ];
@@ -155,8 +155,12 @@ class _Cell extends StatelessWidget {
   Widget build(BuildContext context) {
     final top = selected ? const Color(0xFFC4ACAA) : const Color(0xFF86716D);
     final base = selected ? const Color(0xFFA88F8E) : const Color(0xFF6E5B57);
-    final icon = item.svg != null
-        ? N2.svg(item.svg!, item.size)
+    final icon = item.text != null
+        ? SizedBox(
+            width: item.size,
+            height: item.size,
+            child: Center(child: _OutlinedLabel(item.text!, fontSize: 22)),
+          )
         : Image.asset(item.icon!, width: item.size, fit: BoxFit.contain);
     final shadowed = icon;
     return Container(
@@ -233,11 +237,12 @@ class _Cell extends StatelessWidget {
 /// 흰 글씨 + 진한 갈색 테두리 (시안 text-shadow 8방향)
 class _OutlinedLabel extends StatelessWidget {
   final String text;
-  const _OutlinedLabel(this.text);
+  final double fontSize;
+  const _OutlinedLabel(this.text, {this.fontSize = 15});
 
   @override
   Widget build(BuildContext context) {
-    const style = TextStyle(fontSize: 15, fontWeight: FontWeight.w700, height: 1.1);
+    final style = TextStyle(fontSize: fontSize, fontWeight: FontWeight.w700, height: 1.1);
     return Stack(
       children: [
         Text(text,
@@ -255,8 +260,8 @@ class _OutlinedLabel extends StatelessWidget {
 
 class _BarItem {
   final String? icon;
-  final String? svg;
+  final String? text; // 그림 대신 글씨 (AI 탭 임시)
   final String label;
   final double size;
-  const _BarItem({this.icon, this.svg, required this.label, required this.size});
+  const _BarItem({this.icon, this.text, required this.label, required this.size});
 }

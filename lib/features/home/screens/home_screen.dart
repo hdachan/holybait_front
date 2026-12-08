@@ -9,6 +9,8 @@ import '../../auth/provider/auth_provider.dart';
 import '../../../core/widgets/press_bounce.dart';
 import '../../../core/widgets/n2.dart';
 import '../../tutorial/routine_tutorial.dart';
+import '../../workout_result/streak_provider.dart';
+import '../../workout_result/workout_result_screen.dart';
 
 /// 홈 (2026-12-06 시안 N2 카드형)
 /// - 걸음수 탭·걸음 로직은 뺌 (사용자 결정 2026-12-06). StepProvider·걸음 위젯 파일은 남겨 둠
@@ -27,6 +29,7 @@ class _HomeScreenState extends State<HomeScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<RoutineProvider>().loadRoutines();
       context.read<CurrencyProvider>().load();
+      context.read<StreakProvider>().load();
       // 홈 처음 들어옴 → 따라하기 (서버 퀘스트 '첫 루틴 만들기'가 진행 중일 때만)
       final auth = context.read<AuthProvider>();
       RoutineTutorial.instance
@@ -44,7 +47,7 @@ class _HomeScreenState extends State<HomeScreen> {
         bottom: false,
         child: Column(
           children: [
-            const N2Header(),
+            const N2Header(leading: _StreakChip()),
             Expanded(
               child: provider.isLoading
                   ? const Center(child: CircularProgressIndicator(color: N2.ink))
@@ -185,6 +188,45 @@ class _RecommendPanel extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// 왼쪽 위 🔥 N일 = 연속 운동. 누르면 운동 결과(통계·리포트)
+class _StreakChip extends StatelessWidget {
+  const _StreakChip();
+
+  @override
+  Widget build(BuildContext context) {
+    final days = context.watch<StreakProvider>().streakDays;
+    return PressBounce(
+      style: PressStyles.round,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const WorkoutResultScreen()),
+        ),
+        child: Container(
+          height: 32,
+          padding: const EdgeInsets.fromLTRB(4, 0, 12, 0),
+          decoration: N2.box(radius: 16, shadow: const []),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              N2.svg(N2.flameSvg, 24),
+              const SizedBox(width: 4),
+              Text('$days',
+                  style: const TextStyle(
+                      fontSize: 15, fontWeight: FontWeight.w700, color: N2.ink)),
+              const SizedBox(width: 2),
+              const Text('일',
+                  style: TextStyle(
+                      fontSize: 11, fontWeight: FontWeight.w500, color: N2.inkSub)),
+            ],
+          ),
+        ),
       ),
     );
   }
