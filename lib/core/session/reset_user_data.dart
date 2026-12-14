@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../features/adventure/provider/adventure_provider.dart';
 import '../../features/currency/provider/currency_provider.dart';
+import '../../features/holly/provider/holly_provider.dart';
 import '../../features/main/provider/main_provider.dart';
 import '../../features/planet/provider/planet_provider.dart';
 import '../../features/quest/provider/quest_provider.dart';
@@ -23,6 +24,7 @@ void resetUserData(BuildContext context) {
   context.read<PlanetProvider>().reset();
   context.read<QuestProvider>().reset();
   context.read<StreakProvider>().reset();
+  context.read<HollyProvider>().reset();
   PushService.clear();
   RoutineTutorial.instance.cancel(); // 진행 중이던 따라하기 끄기 (연습 루틴은 계정과 함께 남음)
 }

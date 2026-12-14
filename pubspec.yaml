@@ -125,4 +125,14 @@ flutter:
           weight: 900
     - family: Waguri
       fonts:
-        - asset: assets/fonts/WAGURI TTF.ttf
+        - asset: assets/fonts/WAGURI TTF.ttf    # 집중모드 글꼴 (OFL, assets/fonts/Pretendard-LICENSE.txt, 2026-12-08)
+    - family: Pretendard
+      fonts:
+        - asset: assets/fonts/Pretendard-Regular.otf
+          weight: 400
+        - asset: assets/fonts/Pretendard-Medium.otf
+          weight: 500
+        - asset: assets/fonts/Pretendard-SemiBold.otf
+          weight: 600
+        - asset: assets/fonts/Pretendard-Bold.otf
+          weight: 700

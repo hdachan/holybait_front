@@ -9,6 +9,8 @@ import '../../../core/session/reset_user_data.dart';
 import '../../../core/constants/link_constants.dart';
 import '../../../core/push/push_service.dart';
 import '../../../core/widgets/n2.dart';
+import '../../../core/view_mode/view_mode_provider.dart';
+import '../../main/provider/main_provider.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -77,6 +79,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         letterSpacing: -0.6,
                         color: N2.ink)),
               ),
+              // ── 화면 모드 (2026-12-08 시안 basic/02_settings) ──
+              _SectionHeader(title: '화면 모드'),
+              const _ModeCard(),
+
               // ── 계정 정보 ──
               _SectionHeader(title: '계정 정보'),
               _Card(children: [
@@ -586,6 +592,220 @@ class _UpdateHistoryItem extends StatelessWidget {
                   fontSize: 13, color: N2.inkSub)),
         ],
       ),
+    );
+  }
+}
+// ── 화면 모드: 기본 / 집중모드 (누르면 바로 바뀜. 집중모드 = 홈만, 하단 바 없음) ──
+class _ModeCard extends StatelessWidget {
+  const _ModeCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final focus = context.watch<ViewModeProvider>().isFocus;
+    void choose(bool f) {
+      if (f == focus) return;
+      context.read<MainProvider>().setIndex(0); // 돌아왔을 때 홈부터
+      context.read<ViewModeProvider>().setFocus(f);
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: N2.box(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: _ModeOption(
+                    selected: !focus,
+                    title: '기본',
+                    sub: '홀리, 코인, 모험까지 전부',
+                    preview: const _BasicPreview(),
+                    onTap: () => choose(false),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _ModeOption(
+                    selected: focus,
+                    title: '집중모드',
+                    sub: '운동 기능만 깔끔하게',
+                    preview: const _FocusPreview(),
+                    onTap: () => choose(true),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          const Text('집중모드에서는 캐릭터와 코인, 하단 바가 숨겨져요. 운동 기록은 그대로예요.',
+              style: TextStyle(fontSize: 12, height: 1.45, color: N2.inkSub)),
+        ],
+      ),
+    );
+  }
+}
+
+class _ModeOption extends StatelessWidget {
+  final bool selected;
+  final String title;
+  final String sub;
+  final Widget preview;
+  final VoidCallback onTap;
+
+  const _ModeOption({
+    required this.selected,
+    required this.title,
+    required this.sub,
+    required this.preview,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: N2.creamLight,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+              color: selected ? N2.orange : const Color(0xFFE6CFAB),
+              width: selected ? 2.5 : 1.5),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            AspectRatio(aspectRatio: 1.6, child: preview),
+            const SizedBox(height: 10),
+            Row(children: [
+              Expanded(
+                child: Text(title,
+                    style: const TextStyle(
+                        fontSize: 16, fontWeight: FontWeight.w800, color: N2.ink)),
+              ),
+              if (selected)
+                Container(
+                  width: 22,
+                  height: 22,
+                  decoration: BoxDecoration(
+                      color: N2.orange,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: N2.line)),
+                  child: const Icon(Icons.check_rounded, size: 15, color: N2.ink),
+                ),
+            ]),
+            const SizedBox(height: 2),
+            Text(sub, style: const TextStyle(fontSize: 11, color: N2.inkSub)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 기본 모드 작은 그림 (크림 화면 + 주황 패널 + 미어캣)
+class _BasicPreview extends StatelessWidget {
+  const _BasicPreview();
+
+  @override
+  Widget build(BuildContext context) {
+    Widget bar(double h, Color c, {double? w}) => Container(
+        width: w,
+        height: h,
+        decoration: BoxDecoration(
+            color: c,
+            borderRadius: BorderRadius.circular(h / 2),
+            border: Border.all(color: const Color(0xFFD9B98F), width: 0.8)));
+    return Container(
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF5EEE3),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: const Color(0xFFE6CFAB)),
+      ),
+      child: Stack(clipBehavior: Clip.none, children: [
+        Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            bar(8, N2.creamLight, w: 18),
+            const Spacer(),
+            bar(8, N2.creamLight, w: 14),
+            const SizedBox(width: 3),
+            bar(8, N2.creamLight, w: 14),
+          ]),
+          const SizedBox(height: 6),
+          Expanded(
+            flex: 3,
+            child: Container(
+              padding: const EdgeInsets.all(5),
+              alignment: Alignment.bottomCenter,
+              decoration: N2.box(gradient: N2.orangeGradient, radius: 6, shadow: const []),
+              child: bar(6, N2.ink),
+            ),
+          ),
+          const SizedBox(height: 5),
+          bar(6, const Color(0xFFF8E2BF)),
+          const SizedBox(height: 4),
+          bar(6, const Color(0xFFF8E2BF)),
+        ]),
+        Positioned(
+          right: -2,
+          top: 2,
+          child: Image.asset('assets/images/n2/meerkat_face_scarf.png', width: 22),
+        ),
+      ]),
+    );
+  }
+}
+
+/// 집중모드 작은 그림 (흰 카드 + 회색 줄 + 파란 버튼)
+class _FocusPreview extends StatelessWidget {
+  const _FocusPreview();
+
+  @override
+  Widget build(BuildContext context) {
+    Widget bar(double h, Color c, {double? w}) => Container(
+        width: w,
+        height: h,
+        decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(h / 2)));
+    return Container(
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF2F4F6),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: const Color(0xFFE5E8EB)),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          bar(6, const Color(0xFF191F28), w: 14),
+          const Spacer(),
+          bar(6, const Color(0xFFE5E8EB), w: 18),
+        ]),
+        const SizedBox(height: 6),
+        Expanded(
+          child: Container(
+            padding: const EdgeInsets.all(6),
+            decoration: BoxDecoration(
+                color: Colors.white, borderRadius: BorderRadius.circular(6)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              children: [
+                bar(5, const Color(0xFF191F28), w: 70),
+                bar(4, const Color(0xFFB0B8C1), w: 80),
+                bar(4, const Color(0xFFB0B8C1), w: 60),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 6),
+        bar(6, const Color(0xFF3182F6)),
+      ]),
     );
   }
 }

@@ -1,3 +1,4 @@
+import 'core/view_mode/view_mode_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'features/adventure/provider/adventure_provider.dart';
@@ -9,6 +10,7 @@ import 'features/step/step_provider.dart';
 import 'features/planet/provider/planet_provider.dart';
 import 'features/quest/provider/quest_provider.dart';
 import 'features/workout_result/streak_provider.dart';
+import 'features/holly/provider/holly_provider.dart';
 import 'router.dart';
 import 'core/push/push_service.dart';
 import 'core/update/app_update.dart';
@@ -45,6 +47,9 @@ class HolyHabitApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => PlanetProvider()),
         ChangeNotifierProvider(create: (_) => QuestProvider()),
         ChangeNotifierProvider(create: (_) => StreakProvider()),
+        ChangeNotifierProvider(create: (_) => HollyProvider()),
+        // 화면 모드(기본/집중모드). 폰에 저장된 값을 앱 시작 때 읽음
+        ChangeNotifierProvider(create: (_) => ViewModeProvider()..load()),
       ],
       child: MaterialApp.router(
         title: 'HolyHabit',

@@ -5,6 +5,7 @@ import '../provider/routine_provider.dart';
 import '../../../data/models/routine_model.dart';
 import '../../../core/widgets/n2.dart';
 import '../../../core/widgets/press_bounce.dart';
+import '../../../core/widgets/focus_ui.dart';
 import 'exercise_pick_screen.dart';
 import '../../tutorial/routine_tutorial.dart';
 
@@ -150,10 +151,157 @@ class _RoutineFormScreenState extends State<RoutineFormScreen> {
     );
   }
 
+  Future<void> _submit(RoutineProvider provider) async {
+    final name = _nameController.text.trim();
+    bool success;
+    if (isEditMode) {
+      success = await provider.updateRoutine(widget.routine!.id, name);
+    } else {
+      success = await provider.createRoutine(name);
+      if (success && provider.routines.isNotEmpty) {
+        RoutineTutorial.instance.event('routine_created', id: provider.routines.first.id);
+      }
+    }
+    if (success && mounted) Navigator.pop(context);
+  }
+
+  /// 집중모드 (2026-12-08, 시안 없음 → 집중모드 다른 화면에 맞춰 만듦): 같은 기능, 흰·파랑
+  Widget _buildFocus(RoutineProvider provider) {
+    final selected = provider.selectedExercises;
+    final canSave = _nameController.text.trim().isNotEmpty && selected.isNotEmpty;
+    Widget addButton() => FocusButton(
+        label: '+ 운동 추가하기', soft: true, height: 52, onPressed: _openPick);
+    return Scaffold(
+      backgroundColor: F.bg,
+      body: Column(
+        children: [
+          FocusHeader(
+            title: isEditMode ? '루틴 수정' : '새로운 루틴',
+            onBack: () => Navigator.maybePop(context),
+          ),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: F.cardBox(),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text('루틴 이름', style: F.t(14, color: F.sub)),
+                      const SizedBox(height: 8),
+                      TextField(
+                        controller: _nameController,
+                        style: F.t(17, weight: FontWeight.w600),
+                        cursorColor: F.blue,
+                        decoration: F.input(hint: '예) 가슴 박살내기'),
+                        onChanged: (_) => setState(() {}),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+                  decoration: F.cardBox(),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(children: [
+                        Text('운동 ', style: F.t(17, weight: FontWeight.w700)),
+                        Text('${selected.length}',
+                            style: F.t(17, weight: FontWeight.w700, color: F.blue)),
+                        const Spacer(),
+                        FocusPill('다른 루틴에서 불러오기', onTap: _loadFromRoutine),
+                      ]),
+                      const SizedBox(height: 12),
+                      if (selected.isEmpty) ...[
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 26),
+                          child: Column(children: [
+                            const Icon(Icons.fitness_center, size: 40, color: F.faint),
+                            const SizedBox(height: 10),
+                            Text('운동을 추가해주세요', style: F.t(16, weight: FontWeight.w700)),
+                            const SizedBox(height: 4),
+                            Text('나만의 운동 루틴을 만들어보세요', style: F.t(14, color: F.sub)),
+                          ]),
+                        ),
+                        addButton(),
+                      ] else ...[
+                        ReorderableListView.builder(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          proxyDecorator: reorderProxyDecorator,
+                          buildDefaultDragHandles: false,
+                          itemCount: selected.length,
+                          onReorder: provider.reorderSelected,
+                          itemBuilder: (_, i) {
+                            final ex = selected[i];
+                            return Container(
+                              key: ValueKey(ex.id),
+                              color: F.card,
+                              padding: const EdgeInsets.symmetric(vertical: 12),
+                              child: Row(children: [
+                                ReorderableDragStartListener(
+                                  index: i,
+                                  child: const Padding(
+                                    padding: EdgeInsets.only(right: 10),
+                                    child: Icon(Icons.drag_handle_rounded,
+                                        size: 24, color: F.faint),
+                                  ),
+                                ),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(ex.name, style: F.t(16, weight: FontWeight.w700)),
+                                      const SizedBox(height: 2),
+                                      Text(ex.target, style: F.t(13, color: F.sub)),
+                                    ],
+                                  ),
+                                ),
+                                IconButton(
+                                  icon: const Icon(Icons.close_rounded,
+                                      color: F.faint, size: 22),
+                                  onPressed: () => provider.toggleExercise(ex),
+                                ),
+                              ]),
+                            );
+                          },
+                        ),
+                        const SizedBox(height: 10),
+                        addButton(),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+      bottomNavigationBar: Container(
+        decoration: const BoxDecoration(
+            color: F.card, border: Border(top: BorderSide(color: F.line))),
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
+            child: FocusButton(
+              label: isEditMode ? '업데이트하기' : '저장하기',
+              onPressed: canSave ? () => _submit(provider) : null,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<RoutineProvider>();
     final selected = provider.selectedExercises;
+    if (isFocusMode(context)) return _buildFocus(provider);
 
     return Scaffold(
       backgroundColor: N2.bg,

@@ -11,10 +11,15 @@ import '../../../core/widgets/n2.dart';
 import '../../tutorial/routine_tutorial.dart';
 import '../../workout_result/streak_provider.dart';
 import '../../workout_result/workout_result_screen.dart';
+import '../../holly/screens/holly_screen.dart';
+import '../../../core/view_mode/view_mode_provider.dart';
+import '../widgets/focus_home.dart';
 
 /// 홈 (2026-12-06 시안 N2 카드형)
 /// - 걸음수 탭·걸음 로직은 뺌 (사용자 결정 2026-12-06). StepProvider·걸음 위젯 파일은 남겨 둠
-/// - 맨 위 주황 추천 패널은 디자인만: 첫 번째 루틴을 보여줌 (서버에서 추천·마지막 운동 날짜를 받지 않음)
+/// - 맨 위 주황 패널 = '막히면 홀리에게' + 홀리와 대화하기 (2026-12-08 시안 focus_holly. 홀리는 아직 시안만)
+/// - 진한 갈색 강조 카드는 뺌 (사용자 결정 2026-12-08)
+/// - 집중모드면 FocusHome (흰·파랑, 홀리·코인 없음)
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -30,7 +35,8 @@ class _HomeScreenState extends State<HomeScreen> {
       context.read<RoutineProvider>().loadRoutines();
       context.read<CurrencyProvider>().load();
       context.read<StreakProvider>().load();
-      // 홈 처음 들어옴 → 따라하기 (서버 퀘스트 '첫 루틴 만들기'가 진행 중일 때만)
+      // 홈 처음 들어옴 → 따라하기 (서버 퀘스트 '첫 루틴 만들기'가 진행 중일 때만). 집중모드는 끔
+      if (context.read<ViewModeProvider>().isFocus) return;
       final auth = context.read<AuthProvider>();
       RoutineTutorial.instance
           .maybeAutoStart(TutorialKind.routine, auth.user?.uuid ?? '');
@@ -39,6 +45,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (context.watch<ViewModeProvider>().isFocus) return const FocusHome();
     final provider = context.watch<RoutineProvider>();
     final routines = provider.routines;
     return ColoredBox(
@@ -54,10 +61,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   : ListView(
                       padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
                       children: [
-                        if (routines.isNotEmpty) ...[
-                          _RecommendPanel(routine: routines.first),
-                          const SizedBox(height: 18),
-                        ],
+                        const _HollyPanel(),
+                        const SizedBox(height: 18),
                         Row(
                           children: [
                             Text('내 루틴 ${routines.length}',
@@ -76,8 +81,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           i == 0
                               ? TutorialTarget(
                                   id: 'home_first_card',
-                                  child: _RoutineCard(
-                                      routine: routines[i], highlighted: true))
+                                  child: _RoutineCard(routine: routines[i]))
                               : _RoutineCard(routine: routines[i]),
                       ],
                     ),
@@ -107,21 +111,20 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
-/// 맨 위 주황 패널 (디자인만, 첫 번째 루틴)
-class _RecommendPanel extends StatelessWidget {
-  final RoutineModel routine;
-  const _RecommendPanel({required this.routine});
+/// 맨 위 주황 패널: '막히면 홀리에게' + [홀리와 대화하기] (미어캣이 패널 위로 튀어나옴)
+class _HollyPanel extends StatelessWidget {
+  const _HollyPanel();
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(top: 30),
+      padding: const EdgeInsets.only(top: 34),
       child: Stack(
         clipBehavior: Clip.none,
         children: [
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.all(18),
+            padding: const EdgeInsets.fromLTRB(18, 26, 18, 18),
             decoration: N2.box(
               gradient: N2.orangeGradient,
               radius: 22,
@@ -133,58 +136,47 @@ class _RecommendPanel extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const SizedBox(height: 6),
-                Padding(
-                  padding: const EdgeInsets.only(right: 100),
-                  child: Text(routine.name,
+                const Padding(
+                  padding: EdgeInsets.only(right: 96),
+                  child: Text('막히면 홀리에게',
                       maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          fontSize: 28,
-                          fontWeight: FontWeight.w700,
+                      style: TextStyle(
+                          fontSize: 26,
+                          fontWeight: FontWeight.w800,
                           letterSpacing: -0.6,
                           color: N2.ink)),
-                ),
-                const SizedBox(height: 4),
-                Text('${routine.exercises.length}개 운동',
-                    style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                        color: Color(0xFF6B3F12))),
-                const SizedBox(height: 14),
-                // 진행 칸 6개 (디자인만, 의미는 아직 미정)
-                Row(
-                  children: [
-                    for (var i = 0; i < 6; i++) ...[
-                      if (i > 0) const SizedBox(width: 4),
-                      Expanded(
-                        child: Container(
-                          height: 8,
-                          decoration: N2.box(radius: 4, shadow: const []),
-                        ),
-                      ),
-                    ],
-                  ],
                 ),
                 const SizedBox(height: 18),
                 PressBounce(
                   style: PressStyles.wood,
                   child: N2Button(
-                    label: '시작하기',
-                    onPressed: () =>
-                        context.push('/routine/${routine.id}', extra: routine),
+                    label: '홀리와 대화하기',
+                    kind: N2ButtonKind.dark,
+                    height: 54,
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const HollyScreen()),
+                    ),
+                    child: const Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.chat_bubble_outline_rounded, size: 20, color: N2.cream),
+                        SizedBox(width: 8),
+                        Text('홀리와 대화하기',
+                            style: TextStyle(
+                                fontSize: 16, fontWeight: FontWeight.w700, color: N2.cream)),
+                      ],
+                    ),
                   ),
                 ),
               ],
             ),
           ),
-          // 손을 들고 응원하는 미어캣 (패널 위로 튀어나옴)
           Positioned(
-            right: 10,
-            top: -44,
+            right: 8,
+            top: -46,
             child: IgnorePointer(
-              child: Image.asset('assets/images/n2/meerkat_cheer.png',
-                  height: 118),
+              child: Image.asset('assets/images/n2/meerkat_cheer.png', height: 116),
             ),
           ),
         ],
@@ -271,10 +263,7 @@ class _NewRoutineButton extends StatelessWidget {
 // ── 루틴 카드 ──
 class _RoutineCard extends StatelessWidget {
   final RoutineModel routine;
-
-  /// 위 추천 패널과 같은 루틴 = 진한 갈색 카드
-  final bool highlighted;
-  const _RoutineCard({required this.routine, this.highlighted = false});
+  const _RoutineCard({required this.routine});
 
   @override
   Widget build(BuildContext context) {
@@ -343,8 +332,8 @@ class _RoutineCard extends StatelessWidget {
   }
 
   Widget _card(BuildContext context) {
-    final title = highlighted ? N2.cream : N2.ink;
-    final sub = highlighted ? const Color(0xFFD9BD95) : N2.inkSub;
+    const title = N2.ink;
+    const sub = N2.inkSub;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: PressBounce(
@@ -356,7 +345,7 @@ class _RoutineCard extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
             decoration: N2.box(
-              gradient: highlighted ? N2.brownCardGradient : N2.creamGradient,
+              gradient: N2.creamGradient,
               shadow: N2.softShadow,
             ),
             child: Row(

@@ -4,7 +4,7 @@ import '../home/screens/home_screen.dart';
 import '../character/screens/character_screen.dart';
 import '../settings/screens/settings_screen.dart';
 import '../planet/screens/planet_screen.dart';
-import '../ai/ai_screen.dart';
+import '../../core/view_mode/view_mode_provider.dart';
 import '../adventure/widgets/pending_battle_dialog.dart';
 import 'provider/main_provider.dart';
 import '../auth/provider/auth_provider.dart';
@@ -13,6 +13,7 @@ import '../../core/widgets/press_bounce.dart';
 import '../../core/update/app_update.dart';
 import '../../core/widgets/n2.dart';
 import '../quest/provider/quest_provider.dart';
+import '../holly/provider/holly_provider.dart';
 
 class MainScreen extends StatefulWidget {
   const MainScreen({super.key});
@@ -25,7 +26,6 @@ class _MainScreenState extends State<MainScreen> {
   static const _screens = [
     HomeScreen(),
     PlanetScreen(),
-    AiScreen(), // 2026-12-07 '기록' 탭 → 'AI' (빈 화면, 사용자가 채울 예정)
     CharacterScreen(),
     SettingsScreen(),
   ];
@@ -44,7 +44,11 @@ class _MainScreenState extends State<MainScreen> {
     AppUpdate.setHomeReady(true);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
-      await checkPendingBattleAndPrompt(context);
+      context.read<HollyProvider>().load(); // 드롭세트 숨김 등 (운동 기록 화면에서 씀)
+      // 집중모드는 운동만 → 미수령 배틀 팝업 끔 (공지는 띄움, 사용자 결정 2026-12-08)
+      if (!context.read<ViewModeProvider>().isFocus) {
+        await checkPendingBattleAndPrompt(context);
+      }
       if (mounted) await AppUpdate.showNoticeIfNew(context);
     });
     // 푸시 알림: 권한 요청 + 공지·이벤트 토픽 맞추기
@@ -55,21 +59,26 @@ class _MainScreenState extends State<MainScreen> {
   @override
   Widget build(BuildContext context) {
     final main = context.watch<MainProvider>();
+    // 집중모드 = 홈(집중모드 홈)만, 하단 바 없음
+    final focus = context.watch<ViewModeProvider>().isFocus;
+    final index = focus ? 0 : main.currentIndex;
     return Scaffold(
       backgroundColor: N2.bg,
       // 안 보이는 탭도 살아 있으므로, 지금 보는 탭만 애니메이션을 켬 (배터리 절약)
       body: Stack(
         children: [
           IndexedStack(
-            index: main.currentIndex,
+            index: index,
             children: [
               for (var i = 0; i < _screens.length; i++)
-                TickerMode(enabled: i == main.currentIndex, child: _screens[i]),
+                TickerMode(enabled: i == index, child: _screens[i]),
             ],
           ),
         ],
       ),
-      bottomNavigationBar: _BottomBar(
+      bottomNavigationBar: focus
+          ? null
+          : _BottomBar(
         currentIndex: main.currentIndex,
         onTap: main.setIndex,
       ),
@@ -90,7 +99,6 @@ class _BottomBar extends StatelessWidget {
   static const _items = [
     _BarItem(icon: 'assets/images/n2/nav_home.png', label: '홈', size: 44),
     _BarItem(icon: 'assets/images/n2/nav_adventure_compass.png', label: '모험', size: 40),
-    _BarItem(text: 'AI', label: 'AI', size: 42), // 아이콘 그림 없음: 글씨로 임시
     _BarItem(icon: 'assets/images/n2/nav_character_face.png', label: '캐릭터', size: 46),
     _BarItem(icon: 'assets/images/n2/nav_settings_gear.png', label: '설정', size: 42),
   ];
@@ -124,7 +132,7 @@ class _BottomBar extends StatelessWidget {
                     item: _items[i],
                     selected: selected,
                     first: i == 0,
-                    dot: i == 3 && questDot,
+                    dot: i == 2 && questDot, // 캐릭터 칸 (2026-12-08 AI 탭 빼서 4칸)
                     popKey: ValueKey('tab$i'),
                   ),
                 ),
@@ -155,13 +163,7 @@ class _Cell extends StatelessWidget {
   Widget build(BuildContext context) {
     final top = selected ? const Color(0xFFC4ACAA) : const Color(0xFF86716D);
     final base = selected ? const Color(0xFFA88F8E) : const Color(0xFF6E5B57);
-    final icon = item.text != null
-        ? SizedBox(
-            width: item.size,
-            height: item.size,
-            child: Center(child: _OutlinedLabel(item.text!, fontSize: 22)),
-          )
-        : Image.asset(item.icon!, width: item.size, fit: BoxFit.contain);
+    final icon = Image.asset(item.icon, width: item.size, fit: BoxFit.contain);
     final shadowed = icon;
     return Container(
       decoration: BoxDecoration(
@@ -237,8 +239,8 @@ class _Cell extends StatelessWidget {
 /// 흰 글씨 + 진한 갈색 테두리 (시안 text-shadow 8방향)
 class _OutlinedLabel extends StatelessWidget {
   final String text;
-  final double fontSize;
-  const _OutlinedLabel(this.text, {this.fontSize = 15});
+  const _OutlinedLabel(this.text);
+  static const double fontSize = 15;
 
   @override
   Widget build(BuildContext context) {
@@ -259,9 +261,8 @@ class _OutlinedLabel extends StatelessWidget {
 }
 
 class _BarItem {
-  final String? icon;
-  final String? text; // 그림 대신 글씨 (AI 탭 임시)
+  final String icon;
   final String label;
   final double size;
-  const _BarItem({this.icon, this.text, required this.label, required this.size});
+  const _BarItem({required this.icon, required this.label, required this.size});
 }

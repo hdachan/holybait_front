@@ -14,16 +14,18 @@ class ConsentScreen extends StatefulWidget {
 }
 
 class _ConsentScreenState extends State<ConsentScreen> {
+  bool _ageAgreed = false; // 만 14세 이상 (처리방침 3항, 이용약관 제4조)
   bool _termsAgreed = false;
   bool _privacyAgreed = false;
   bool _marketingAgreed = false;
   bool _isSaving = false;
 
-  bool get _canProceed => _termsAgreed && _privacyAgreed;
-  bool get _allAgreed => _termsAgreed && _privacyAgreed && _marketingAgreed;
+  bool get _canProceed => _ageAgreed && _termsAgreed && _privacyAgreed;
+  bool get _allAgreed => _canProceed && _marketingAgreed;
 
   void _toggleAll(bool value) {
     setState(() {
+      _ageAgreed = value;
       _termsAgreed = value;
       _privacyAgreed = value;
       _marketingAgreed = value;
@@ -96,6 +98,14 @@ class _ConsentScreenState extends State<ConsentScreen> {
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   child: Divider(color: Colors.white.withOpacity(0.1)),
                 ),
+
+                // 필수 - 만 14세 이상
+                _ConsentRow(
+                  label: '[필수] 만 14세 이상입니다',
+                  checked: _ageAgreed,
+                  onChanged: (v) => setState(() => _ageAgreed = v),
+                ),
+                const SizedBox(height: 16),
 
                 // 필수 - 서비스 이용약관
                 _ConsentRow(
@@ -189,13 +199,13 @@ class _ConsentRow extends StatelessWidget {
   final String label;
   final bool checked;
   final ValueChanged<bool> onChanged;
-  final VoidCallback onDetail;
+  final VoidCallback? onDetail; // 없으면 '보기' 안 보임
 
   const _ConsentRow({
     required this.label,
     required this.checked,
     required this.onChanged,
-    required this.onDetail,
+    this.onDetail,
   });
 
   @override
@@ -221,7 +231,7 @@ class _ConsentRow extends StatelessWidget {
             ),
           ),
         ),
-        GestureDetector(
+        if (onDetail != null) GestureDetector(
           onTap: onDetail,
           child: Text(
             '보기',

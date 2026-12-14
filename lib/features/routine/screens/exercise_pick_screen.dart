@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../provider/routine_provider.dart';
 import '../../../data/models/exercise_model.dart';
 import '../../../core/widgets/n2.dart';
+import '../../../core/widgets/focus_ui.dart';
 import '../../tutorial/routine_tutorial.dart';
 
 /// 운동 추가 (2026-12-07 시안 N2 routine_add 02·03)
@@ -99,12 +100,173 @@ class _ExercisePickScreenState extends State<ExercisePickScreen> {
     }
   }
 
+  /// 집중모드 (2026-12-08, 시안 없음 → 집중모드 다른 화면에 맞춤): 같은 기능, 흰·파랑
+  Widget _buildFocus(List<ExerciseModel> exercises) {
+    return Scaffold(
+      backgroundColor: F.bg,
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          FocusHeader(
+            title: '운동 추가',
+            onBack: () => Navigator.maybePop(context),
+            actions: [
+              FocusPill('+ 직접 추가', blue: true, onTap: () => _showCustomSheet(context)),
+            ],
+          ),
+          Container(
+            color: F.card,
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TextField(
+                  controller: _searchController,
+                  style: F.t(16),
+                  cursorColor: F.blue,
+                  decoration: F.input(hint: '운동 이름 검색').copyWith(
+                      prefixIcon: const Icon(Icons.search_rounded, color: F.sub)),
+                  onChanged: _search,
+                ),
+                const SizedBox(height: 10),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(children: [
+                    for (final t in _targets)
+                      Builder(builder: (_) {
+                        final on = (t == '전체' && _selectedTarget == null) ||
+                            t == _selectedTarget;
+                        return GestureDetector(
+                          onTap: () => _filterTarget(t),
+                          child: Container(
+                            margin: const EdgeInsets.only(right: 6),
+                            padding:
+                                const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                            decoration: BoxDecoration(
+                              color: on ? F.ink : F.bg,
+                              borderRadius: BorderRadius.circular(18),
+                            ),
+                            child: Text(t,
+                                style: F.t(14,
+                                    weight: on ? FontWeight.w700 : FontWeight.w500,
+                                    color: on ? Colors.white : F.ink2)),
+                          ),
+                        );
+                      }),
+                  ]),
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1, color: F.line),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+                  child: Text('운동 목록 ${exercises.length}개',
+                      style: F.t(14, weight: FontWeight.w600, color: F.sub)),
+                ),
+                if (_myOnly && exercises.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 30),
+                    child: Text('아직 직접 추가한 운동이 없어요\n오른쪽 위 \'+ 직접 추가\'로 만들 수 있어요',
+                        textAlign: TextAlign.center, style: F.t(14, color: F.sub)),
+                  ),
+                if (exercises.isNotEmpty)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    decoration: F.cardBox(),
+                    child: Column(children: [
+                      for (var i = 0; i < exercises.length; i++)
+                        _focusRow(exercises[i], last: i == exercises.length - 1),
+                    ]),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+      bottomNavigationBar: Container(
+        decoration: const BoxDecoration(
+            color: F.card, border: Border(top: BorderSide(color: F.line))),
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
+            child: FocusButton(
+              label: '완료하기 ($_selectedCount)',
+              onPressed: _selectedCount == 0 ? null : _complete,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _focusRow(ExerciseModel ex, {required bool last}) {
+    final added = widget.alreadyAdded.contains(ex.id);
+    final on = _isSelected(ex) && !added;
+    return InkWell(
+      onTap: added ? null : () => setState(() => _toggle(ex)),
+      child: Opacity(
+        opacity: added ? 0.5 : 1,
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          decoration: BoxDecoration(
+              border: last ? null : const Border(bottom: BorderSide(color: F.line))),
+          child: Row(children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(ex.name, style: F.t(16, weight: FontWeight.w700)),
+                  const SizedBox(height: 2),
+                  Text(ex.isCustom ? '${ex.target} · 내 운동' : ex.target,
+                      style: F.t(13, color: F.sub)),
+                ],
+              ),
+            ),
+            if (ex.isCustom)
+              PopupMenuButton<String>(
+                icon: const Icon(Icons.more_vert, color: F.faint, size: 20),
+                color: F.card,
+                itemBuilder: (_) => [
+                  PopupMenuItem(value: 'edit', child: Text('수정', style: F.t(15))),
+                  PopupMenuItem(
+                      value: 'delete', child: Text('삭제', style: F.t(15, color: F.red))),
+                ],
+                onSelected: (v) =>
+                    v == 'edit' ? _showCustomSheet(context, editing: ex) : _confirmDelete(ex),
+              ),
+            if (added)
+              Text('추가됨', style: F.t(13, color: F.sub))
+            else
+              Container(
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: on ? F.blue : Colors.transparent,
+                  border: Border.all(color: on ? F.blue : F.radio, width: 2.5),
+                ),
+                child: on
+                    ? const Icon(Icons.check_rounded, size: 18, color: Colors.white)
+                    : null,
+              ),
+          ]),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<RoutineProvider>();
     final exercises = _myOnly
         ? provider.exercises.where((e) => e.isCustom).toList()
         : provider.exercises;
+    if (isFocusMode(context)) return _buildFocus(exercises);
 
     return Scaffold(
       backgroundColor: N2.bg,

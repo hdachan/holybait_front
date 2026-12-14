@@ -9,6 +9,8 @@ import 'package:provider/provider.dart';
 import '../../auth/provider/auth_provider.dart';
 import '../../../core/widgets/n2.dart';
 import '../../../core/widgets/press_bounce.dart';
+import '../../../core/widgets/focus_ui.dart';
+import '../../../core/view_mode/view_mode_provider.dart';
 
 class RoutineDetailScreen extends StatefulWidget {
   final RoutineModel routine;
@@ -35,7 +37,8 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
     WidgetsBinding.instance.addPostFrameCallback(
         (_) {
       _tutorial.event('detail_opened', id: widget.routine.id);
-      // 루틴에 처음 들어옴 → 운동 기록하기 따라하기 (퀘스트 '첫 운동 기록하기'가 진행 중일 때만)
+      // 루틴에 처음 들어옴 → 운동 기록하기 따라하기 (퀘스트 '첫 운동 기록하기'가 진행 중일 때만). 집중모드는 끔
+      if (context.read<ViewModeProvider>().isFocus) return;
       _tutorial.maybeAutoStart(
           TutorialKind.log, context.read<AuthProvider>().user?.uuid ?? '');
     });
@@ -279,9 +282,10 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
     });
   }
 
-  /// 루틴 상세·편집 (2026-12-06 시안 N2 05·06)
+  /// 루틴 상세·편집 (2026-12-06 시안 N2 05·06). 집중모드면 같은 기능 + 흰·파랑 모양 (2026-12-08)
   @override
   Widget build(BuildContext context) {
+    if (isFocusMode(context)) return _buildFocus();
     return PopScope(
       canPop: !_isEditMode,
       onPopInvokedWithResult: (didPop, result) {
@@ -304,6 +308,285 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
           ),
         ),
       ),
+    );
+  }
+
+  // ───────── 집중모드 (시안 focus/02_routine_detail · 03_routine_edit) ─────────
+
+  Future<void> _openPick() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ExercisePickScreen(
+          alreadyAdded: _currentExerciseIds,
+          onComplete: (exercises) async => _addExercisesAndSave(exercises),
+        ),
+      ),
+    );
+  }
+
+  void _enterEdit() => setState(() {
+        _isEditMode = true;
+        _selecting.clear();
+        _rowsSnapshot = List.from(_rows);
+      });
+
+  Widget _buildFocus() {
+    return PopScope(
+      canPop: !_isEditMode,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop && _isEditMode) _exitEditMode();
+      },
+      child: Scaffold(
+        backgroundColor: F.bg,
+        body: Column(
+          children: [
+            FocusHeader(
+              title: widget.routine.name,
+              subtitle: _isEditMode
+                  ? '총 $_totalExerciseCount개의 운동'
+                  : '$_totalExerciseCount개 운동',
+              onBack: () => _isEditMode ? _exitEditMode() : Navigator.maybePop(context),
+              actions: _isEditMode
+                  ? [
+                      _isSaving
+                          ? const Padding(
+                              padding: EdgeInsets.all(8),
+                              child: SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                      strokeWidth: 2, color: F.blue)))
+                          : FocusPill('저장', blue: true, onTap: _saveChanges),
+                    ]
+                  : [
+                      if (_isSaving)
+                        const Padding(
+                          padding: EdgeInsets.all(8),
+                          child: SizedBox(
+                              width: 20,
+                              height: 20,
+                              child:
+                                  CircularProgressIndicator(strokeWidth: 2, color: F.blue)),
+                        )
+                      else
+                        IconButton(
+                          onPressed: _openPick,
+                          icon: const Icon(Icons.add_rounded, size: 28, color: F.ink),
+                        ),
+                      IconButton(
+                        onPressed: _enterEdit,
+                        icon: const Icon(Icons.tune_rounded, size: 26, color: F.ink),
+                      ),
+                    ],
+            ),
+            Expanded(
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 200),
+                child: _isEditMode ? _focusEdit() : _focusNormal(),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// 보기: 혼자 운동은 이어서 한 흰 카드에 번호 줄, 슈퍼세트는 따로 카드
+  Widget _focusNormal() {
+    if (_rows.isEmpty) {
+      return Center(
+        key: const ValueKey('f_empty'),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Icon(Icons.fitness_center, size: 44, color: F.faint),
+          const SizedBox(height: 12),
+          Text('오른쪽 위 + 로 운동을 추가해보세요', style: F.t(15, color: F.sub)),
+        ]),
+      );
+    }
+    final blocks = <Widget>[];
+    var n = 0;
+    var singles = <Widget>[];
+    void flush() {
+      if (singles.isEmpty) return;
+      blocks.add(Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        decoration: F.cardBox(),
+        child: Column(children: [
+          for (var i = 0; i < singles.length; i++) ...[
+            if (i > 0) const Divider(height: 1, color: F.line),
+            singles[i],
+          ],
+        ]),
+      ));
+      singles = [];
+    }
+
+    for (final row in _rows) {
+      if (row is _SingleItem) {
+        n++;
+        singles.add(_FocusExerciseRow(
+          number: n,
+          ex: row.exercise,
+          onTap: () => Navigator.push(context,
+              MaterialPageRoute(builder: (_) => WorkoutLogScreen.single(row.exercise))),
+        ));
+      } else {
+        flush();
+        final ss = row as _SupersetItem;
+        n += ss.exercises.length;
+        blocks.add(Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => Navigator.push(context,
+                MaterialPageRoute(builder: (_) => WorkoutLogScreen.superset(ss.exercises))),
+            child: _FocusSupersetCard(
+              item: ss,
+              trailing: const Icon(Icons.chevron_right_rounded, size: 24, color: F.faint),
+            ),
+          ),
+        ));
+      }
+    }
+    flush();
+    return ListView(
+      key: const ValueKey('f_normal'),
+      padding: EdgeInsets.fromLTRB(
+          12, 12, 12, 24 + MediaQuery.of(context).viewPadding.bottom),
+      children: blocks,
+    );
+  }
+
+  /// 편집: 안내 띠 + 끌어서 순서 / 옆으로 밀어 삭제 / 동그라미로 슈퍼세트
+  Widget _focusEdit() {
+    return Column(
+      key: const ValueKey('f_edit'),
+      children: [
+        Container(
+          width: double.infinity,
+          margin: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+              color: F.line, borderRadius: BorderRadius.circular(16)),
+          child: _selecting.isEmpty
+              ? Row(children: [
+                  const Icon(Icons.info_outline_rounded, size: 18, color: F.ink2),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text('옆으로 밀어 삭제 · 동그라미로 슈퍼세트 묶기 · ≡ 끌어서 순서 변경',
+                        style: F.t(13, color: F.ink2, height: 1.4)),
+                  ),
+                ])
+              : Row(children: [
+                  Text('${_selecting.length}개 선택',
+                      style: F.t(14, weight: FontWeight.w700, color: F.blue)),
+                  const Spacer(),
+                  GestureDetector(
+                    onTap: () => setState(() => _selecting.clear()),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      child: Text('취소', style: F.t(14, color: F.ink2)),
+                    ),
+                  ),
+                  Opacity(
+                    opacity: _selecting.length >= 2 ? 1 : 0.4,
+                    child: FocusPill('슈퍼세트로 묶기',
+                        blue: true,
+                        onTap: _selecting.length >= 2 ? _applySuperset : null),
+                  ),
+                ]),
+        ),
+        Expanded(
+          child: ReorderableListView.builder(
+            proxyDecorator: reorderProxyDecorator,
+            padding: EdgeInsets.fromLTRB(
+                12, 12, 12, 24 + MediaQuery.of(context).viewPadding.bottom),
+            buildDefaultDragHandles: false,
+            itemCount: _rows.length,
+            onReorder: (oldIndex, newIndex) {
+              if (newIndex > oldIndex) newIndex--;
+              setState(() {
+                final item = _rows.removeAt(oldIndex);
+                _rows.insert(newIndex, item);
+                _selecting.clear();
+              });
+            },
+            itemBuilder: (_, i) {
+              final row = _rows[i];
+              if (row is _SingleItem) {
+                final selected = _selecting.contains(i);
+                return Dismissible(
+                  key: ValueKey('fs_${row.exercise.exerciseId}_$i'),
+                  direction: DismissDirection.endToStart,
+                  dismissThresholds: const {DismissDirection.endToStart: 0.35},
+                  background: Container(
+                    alignment: Alignment.centerRight,
+                    padding: const EdgeInsets.only(right: 24),
+                    margin: const EdgeInsets.only(bottom: 8),
+                    decoration: BoxDecoration(
+                        color: F.red, borderRadius: BorderRadius.circular(20)),
+                    child: Text('삭제',
+                        style: F.t(14, weight: FontWeight.w700, color: Colors.white)),
+                  ),
+                  onDismissed: (_) => _removeRow(i),
+                  child: Container(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+                    decoration: F.cardBox().copyWith(
+                        color: selected ? F.blueSoft : F.card,
+                        border: Border.all(color: selected ? F.blue : F.line)),
+                    child: Row(children: [
+                      GestureDetector(
+                        onTap: () => _toggleSelect(i),
+                        child: Container(
+                          width: 28,
+                          height: 28,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: selected ? F.blue : Colors.transparent,
+                            border: Border.all(
+                                color: selected ? F.blue : F.radio, width: 2.5),
+                          ),
+                          child: selected
+                              ? const Icon(Icons.check_rounded, size: 18, color: Colors.white)
+                              : null,
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(child: _FocusName(row.exercise)),
+                      ReorderableDragStartListener(
+                        index: i,
+                        child: const Padding(
+                          padding: EdgeInsets.all(6),
+                          child: Icon(Icons.drag_handle_rounded, size: 24, color: F.faint),
+                        ),
+                      ),
+                    ]),
+                  ),
+                );
+              }
+              final ss = row as _SupersetItem;
+              return Padding(
+                key: ValueKey('fss_${ss.groupId}_$i'),
+                padding: const EdgeInsets.only(bottom: 8),
+                child: _FocusSupersetCard(
+                  item: ss,
+                  leading: ReorderableDragStartListener(
+                    index: i,
+                    child: const Padding(
+                      padding: EdgeInsets.only(right: 10),
+                      child: Icon(Icons.drag_handle_rounded, size: 24, color: F.faint),
+                    ),
+                  ),
+                  trailing: FocusPill('묶음 해제', onTap: () => _breakSuperset(i)),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
     );
   }
 
@@ -893,6 +1176,98 @@ class _EditSupersetCard extends StatelessWidget {
                     fontSize: 11, fontWeight: FontWeight.w500, color: Color(0xFFA89176))),
           ],
         ),
+      ),
+    );
+  }
+}
+
+// ───────── 집중모드 부품 ─────────
+
+class _FocusName extends StatelessWidget {
+  final RoutineExerciseModel ex;
+  const _FocusName(this.ex);
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(ex.exerciseName,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: F.t(17, weight: FontWeight.w700)),
+        const SizedBox(height: 3),
+        Text(ex.target, style: F.t(14, color: F.sub)),
+      ],
+    );
+  }
+}
+
+/// 번호 · 이름/부위 · ›
+class _FocusExerciseRow extends StatelessWidget {
+  final int number;
+  final RoutineExerciseModel ex;
+  final VoidCallback onTap;
+  const _FocusExerciseRow({required this.number, required this.ex, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 16),
+        child: Row(children: [
+          SizedBox(
+            width: 40,
+            child: Text('$number', style: F.t(17, weight: FontWeight.w600, color: F.sub)),
+          ),
+          Expanded(child: _FocusName(ex)),
+          const Icon(Icons.chevron_right_rounded, size: 24, color: F.faint),
+        ]),
+      ),
+    );
+  }
+}
+
+/// 슈퍼세트 카드: [≡] 슈퍼세트 N개 · (오른쪽) / 파란 세로선 운동들
+class _FocusSupersetCard extends StatelessWidget {
+  final _SupersetItem item;
+  final Widget? leading;
+  final Widget? trailing;
+  const _FocusSupersetCard({required this.item, this.leading, this.trailing});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(20, 14, 16, 16),
+      decoration: F.cardBox(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            if (leading != null) leading!,
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                  color: F.blueSoft, borderRadius: BorderRadius.circular(8)),
+              child: Text('슈퍼세트 ${item.exercises.length}개',
+                  style: F.t(14, weight: FontWeight.w700, color: F.blue)),
+            ),
+            const Spacer(),
+            if (trailing != null) trailing!,
+          ]),
+          const SizedBox(height: 12),
+          const Divider(height: 1, color: F.line),
+          const SizedBox(height: 12),
+          for (final ex in item.exercises)
+            Container(
+              margin: const EdgeInsets.only(bottom: 6),
+              padding: const EdgeInsets.fromLTRB(16, 4, 0, 4),
+              decoration: const BoxDecoration(
+                  border: Border(left: BorderSide(color: F.blue, width: 3.5))),
+              child: _FocusName(ex),
+            ),
+        ],
       ),
     );
   }

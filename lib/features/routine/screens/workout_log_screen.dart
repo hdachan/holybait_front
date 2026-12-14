@@ -10,7 +10,10 @@ import '../../currency/provider/currency_provider.dart';
 import '../../workout_result/streak_provider.dart';
 import '../save_fx/save_fx_controller.dart';
 import '../../tutorial/routine_tutorial.dart';
+import '../../holly/provider/holly_provider.dart';
 import '../../../core/widgets/n2.dart';
+import '../../../core/widgets/focus_ui.dart';
+import '../../../core/view_mode/view_mode_provider.dart';
 
 class WorkoutLogScreen extends StatefulWidget {
   final List<RoutineExerciseModel> exercises;
@@ -44,11 +47,12 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
   // 저장된 상태(불러온 직후·저장 직후)의 기록 모양. 지금 입력과 다르면 "저장 안 됨"
   String? _savedSignature;
 
-  // 화면을 연 직후(최근 기록으로 미리 채운 상태)의 모양. 이것과 같으면 손대지 않은 것
+  // 사용자가 직접 손대기 전 모양 (불러온 직후·저장 직후·자동으로 채운 세트 추가 후).
+  // 이것과 같으면 나갈 때 팝업 없음 (사용자 결정 2026-12-08: 미리 채운 것만 있으면 안 물어봄)
   String? _openedSignature;
 
-  // 오늘 기록이 없어 최근 기록 숫자로 미리 채운 운동 (아직 저장 안 됨)
-  final Set<int> _prefilled = {};
+  // 최근 기록을 세트 묶음으로 (세트 추가 때 같은 번호 세트를 채움, 사용자 요청 2026-12-08)
+  late List<List<_SetGroup>> _recentGroups;
 
   late AnimationController _coinAnim;
   late Animation<double> _coinFade;
@@ -68,6 +72,7 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
 
     _allSets = List.generate(widget.exercises.length, (_) => []);
     _allRecentSets = List.generate(widget.exercises.length, (_) => []);
+    _recentGroups = List.generate(widget.exercises.length, (_) => []);
     _allRecentDates = List.generate(widget.exercises.length, (_) => null);
 
     _coinAnim = AnimationController(
@@ -99,7 +104,7 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
     if (!mounted) return;
     setState(() {
       _isLoaded = true;
-      _markAllSaved(notSaved: _prefilled);
+      _markAllSaved();
     });
   }
 
@@ -117,13 +122,9 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
   bool get _isEdited => _isDirty && _signature() != _openedSignature;
 
   // 지금 입력을 "저장됨"으로 표시 (칸 글씨가 흰색으로)
-  // notSaved = 최근 기록으로 미리 채운 운동 → 칸은 평소 색, 서버 기준으로는 아직 저장 안 됨
-  void _markAllSaved({Set<int> notSaved = const {}}) {
-    _savedSignature = jsonEncode([
-      for (int i = 0; i < _allSets.length; i++)
-        notSaved.contains(i) ? [] : _buildPayload(_allSets[i])
-    ]);
-    _openedSignature = _signature();
+  void _markAllSaved() {
+    _savedSignature = _signature();
+    _openedSignature = _savedSignature;
     for (final groups in _allSets) {
       for (final g in groups) {
         g.main.markSaved();
@@ -186,12 +187,17 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
           if (response.isToday) {
             // 오늘 기록은 입력칸에, 지난번 기록은 "최근 기록"에
             _allSets[index] = _buildGroupsFromSets(response.sets);
+            _recentGroups[index] = _buildGroupsFromSets(response.previousSets, emptyOk: true);
             _allRecentSets[index] = response.previousSets;
             _allRecentDates[index] = response.previousLoggedDate;
           } else {
-            // 오늘 기록이 없으면 최근 기록 숫자를 그대로 입력칸에 (사용자 요청 2026-12-07)
-            _allSets[index] = _buildGroupsFromSets(response.sets);
-            if (response.sets.isNotEmpty) _prefilled.add(index);
+            // 오늘 기록이 없고 최근 기록이 있으면 세트 0개로 시작 → '+ 세트 추가'를 누를 때마다
+            // 최근 기록의 같은 번호 세트로 채움 (사용자 결정 2026-12-08).
+            // 따라하기 중이면 첫 세트 칸을 가리켜야 해서 빈 1세트를 둠
+            _recentGroups[index] = _buildGroupsFromSets(response.sets, emptyOk: true);
+            _allSets[index] = _recentGroups[index].isEmpty || RoutineTutorial.instance.active
+                ? [_SetGroup(setNumber: 1)]
+                : [];
             _allRecentSets[index] = response.sets;
             _allRecentDates[index] = response.loggedDate;
           }
@@ -204,7 +210,25 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
     }
   }
 
-  List<_SetGroup> _buildGroupsFromSets(List<WorkoutSetModel> sets) {
+  // 드롭세트를 숨겼는지 (홀리 기억 탭). 따라하기 중에는 눌러 봐야 하므로 잠깐 보여 줌
+  bool _dropsetHidden(HollyProvider holly) =>
+      holly.dropsetHidden && !RoutineTutorial.instance.active;
+
+  // 최근 기록 세트(드롭세트 포함) 숫자를 입력칸에 옮김. 드롭세트를 숨겼으면 본 세트만
+  void _copyGroup(_SetGroup from, _SetGroup to) {
+    to.main.weightController.text = from.main.weightController.text;
+    to.main.repsController.text = from.main.repsController.text;
+    if (_dropsetHidden(context.read<HollyProvider>())) return;
+    for (final d in from.dropsets) {
+      final drop = _SetInput();
+      drop.weightController.text = d.weightController.text;
+      drop.repsController.text = d.repsController.text;
+      to.dropsets.add(drop);
+    }
+  }
+
+  List<_SetGroup> _buildGroupsFromSets(List<WorkoutSetModel> sets,
+      {bool emptyOk = false}) {
     final groups = <_SetGroup>[];
     int setNum = 1;
 
@@ -228,19 +252,27 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
       groups.add(group);
     }
 
+    if (emptyOk) return groups;
     return groups.isEmpty ? [_SetGroup(setNumber: 1)] : groups;
   }
 
   void _addSet(int index) {
+    // 손대지 않은 상태에서 자동으로 채운 세트는 '직접 바꾼 것'으로 치지 않음
+    final wasUntouched = _signature() == _openedSignature;
     setState(() {
       final groups = _allSets[index];
       final group = _SetGroup(setNumber: groups.length + 1);
-      if (groups.isNotEmpty) {
+      final recent = _recentGroups[index];
+      if (groups.length < recent.length) {
+        // 최근 기록의 같은 번호 세트
+        _copyGroup(recent[groups.length], group);
+      } else if (groups.isNotEmpty) {
         group.main.weightController.text =
             groups.last.main.weightController.text;
         group.main.repsController.text = groups.last.main.repsController.text;
       }
       groups.add(group);
+      if (wasUntouched) _openedSignature = _signature();
     });
   }
 
@@ -337,12 +369,14 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
     }
 
     if (!savedAny) return true; // 적은 기록이 없으면 이펙트 없이 끝 (버튼도 꺼져 있음)
-    if (showFx) _saveFx.play(context, _saveButtonKey);
+    // 집중모드 = 저장 이펙트·코인 연출 없이 조용히 "저장했어요"만 (사용자 결정 2026-12-08)
+    final focus = context.read<ViewModeProvider>().isFocus;
+    if (showFx && !focus) _saveFx.play(context, _saveButtonKey);
     RoutineTutorial.instance.event('workout_saved');
     context.read<CurrencyProvider>().load();
     context.read<StreakProvider>().load(); // 홈 🔥 연속 운동 갱신
 
-    if (totalGranted > 0) {
+    if (totalGranted > 0 && !focus) {
       setState(() => _lastGranted = totalGranted);
       _coinAnim.forward(from: 0);
     }
@@ -351,7 +385,9 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
       content: Row(children: [
         const Icon(Icons.check_circle_outline, color: Colors.white, size: 18),
         const SizedBox(width: 8),
-        Text(totalGranted > 0 ? '저장되었습니다.  👟 +$totalGranted' : '저장되었습니다.'),
+        Text(focus
+            ? '저장했어요'
+            : (totalGranted > 0 ? '저장되었습니다.  👟 +$totalGranted' : '저장되었습니다.')),
       ]),
       behavior: SnackBarBehavior.floating,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -365,6 +401,7 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
   Widget build(BuildContext context) {
     final currency = context.watch<CurrencyProvider>();
     final dirty = _isEdited;
+    if (isFocusMode(context)) return _buildFocus(currency, dirty);
 
     return PopScope(
       canPop: !dirty,
@@ -482,6 +519,212 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
         ),
       ),
     );
+  }
+
+  // ───────── 집중모드 (시안 focus/04_superset_log, 2026-12-08) ─────────
+  // 같은 기능, 흰·파랑 모양. 오른쪽 위 = 오늘 받은 신발코인 / 20 (작게)
+
+  Widget _buildFocus(CurrencyProvider currency, bool dirty) {
+    return PopScope(
+      canPop: !dirty,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _confirmLeave();
+      },
+      child: Scaffold(
+        backgroundColor: F.bg,
+        body: Column(
+          children: [
+            FocusHeader(
+              title: widget.isSuperset ? '슈퍼세트' : widget.exercises.first.exerciseName,
+              subtitle: widget.isSuperset
+                  ? widget.exercises.map((e) => e.exerciseName).join(' + ')
+                  : widget.exercises.first.target,
+              onBack: () => Navigator.maybePop(context),
+              actions: [
+                FocusPill(
+                  currency.isCapped
+                      ? '오늘 최대'
+                      : '${currency.todayShoeCoin} / ${currency.dailyCap}',
+                  leading: N2.svg(N2.pebbleSvg, 16),
+                ),
+              ],
+            ),
+            if (widget.isSuperset) _focusTabs(),
+            Expanded(
+              child: !_isLoaded
+                  ? const Center(child: CircularProgressIndicator(color: F.blue))
+                  : widget.isSuperset
+                      ? TabBarView(
+                          controller: _tabController,
+                          children: List.generate(
+                              widget.exercises.length, (i) => _focusEditor(i)),
+                        )
+                      : _focusEditor(0),
+            ),
+          ],
+        ),
+        bottomNavigationBar: Container(
+          decoration: const BoxDecoration(
+            color: F.card,
+            border: Border(top: BorderSide(color: F.line)),
+          ),
+          child: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                if (dirty)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text('저장하지 않은 기록이 있어요 (회색 칸)',
+                        style: F.t(13, color: F.sub)),
+                  ),
+                FocusButton(
+                  label: widget.isSuperset ? '슈퍼세트 저장하기' : '저장하기',
+                  loading: _isSaving,
+                  onPressed: _isSaving || !_isDirty || !_hasInput ? null : _save,
+                ),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _focusTabs() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+      child: Container(
+        padding: const EdgeInsets.all(4),
+        decoration:
+            BoxDecoration(color: F.line, borderRadius: BorderRadius.circular(14)),
+        child: SizedBox(
+          height: 38,
+          child: TabBar(
+            controller: _tabController,
+            isScrollable: widget.exercises.length > 3,
+            tabAlignment: widget.exercises.length > 3 ? TabAlignment.start : null,
+            dividerHeight: 0,
+            indicatorSize: TabBarIndicatorSize.tab,
+            indicator: BoxDecoration(
+              color: F.card,
+              borderRadius: BorderRadius.circular(10),
+              boxShadow: const [
+                BoxShadow(color: Color(0x14000000), blurRadius: 3, offset: Offset(0, 1)),
+              ],
+            ),
+            labelColor: F.ink,
+            unselectedLabelColor: F.sub,
+            labelStyle: F.t(14, weight: FontWeight.w700),
+            unselectedLabelStyle: F.t(14),
+            splashBorderRadius: BorderRadius.circular(10),
+            tabs: widget.exercises
+                .map((e) => Tab(
+                    child:
+                        Text(e.exerciseName, maxLines: 1, overflow: TextOverflow.ellipsis)))
+                .toList(),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _focusEditor(int index) {
+    final groups = _allSets[index];
+    final recent = _allRecentSets[index];
+    final recentDate = _allRecentDates[index];
+    final recentNumbers = <int>[];
+    var normalSetNumber = 0;
+    for (final s in recent) {
+      if (!s.isDropset) normalSetNumber++;
+      recentNumbers.add(normalSetNumber);
+    }
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
+      children: [
+        Container(
+          padding: const EdgeInsets.fromLTRB(20, 2, 20, 20),
+          decoration: F.cardBox(),
+          child: Column(
+            children: [
+              if (groups.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 22),
+                  child: Text('아래 + 세트 추가를 눌러 기록해 보세요',
+                      style: F.t(14, color: F.sub)),
+                ),
+              for (var g = 0; g < groups.length; g++)
+                _SetGroupWidget(
+                  focus: true,
+                  group: groups[g],
+                  last: false,
+                  onRemoveSet: () => _removeSet(index, g),
+                  showAddDropset: !_dropsetHidden(context.watch<HollyProvider>()),
+                  onAddDropset: () => _addDropset(index, g),
+                  onRemoveDropset: (di) => _removeDropset(index, g, di),
+                  onChanged: () => setState(() {}),
+                ),
+              const SizedBox(height: 16),
+              FocusButton(
+                  label: '+ 세트 추가',
+                  soft: true,
+                  height: 52,
+                  onPressed: () => _addSet(index)),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 8),
+          decoration: F.cardBox(),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(children: [
+                Text('지난 기록', style: F.t(17, weight: FontWeight.w700)),
+                const Spacer(),
+                if (recentDate != null && recent.isNotEmpty)
+                  Text(recentDate, style: F.t(14, color: F.sub)),
+              ]),
+              const SizedBox(height: 12),
+              const Divider(height: 1, color: F.line),
+              if (recent.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  child: Text('지난 기록이 없어요', style: F.t(14, color: F.sub)),
+                )
+              else
+                for (var k = 0; k < recent.length; k++)
+                  Container(
+                    padding: const EdgeInsets.symmetric(vertical: 13),
+                    decoration: BoxDecoration(
+                      border: k == recent.length - 1
+                          ? null
+                          : const Border(bottom: BorderSide(color: F.line)),
+                    ),
+                    child: Row(children: [
+                      Text(recent[k].isDropset ? '   └ DROP' : '${recentNumbers[k]}세트',
+                          style: F.t(15,
+                              color: recent[k].isDropset ? F.blue : F.ink2,
+                              weight: recent[k].isDropset
+                                  ? FontWeight.w700
+                                  : FontWeight.w500)),
+                      const Spacer(),
+                      Text('${_fmtKg(recent[k].weightKg)}kg × ${recent[k].reps}회',
+                          style: F.t(16, weight: FontWeight.w700)),
+                    ]),
+                  ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  String _fmtKg(num? w) {
+    if (w == null) return '0';
+    return w == w.roundToDouble() ? w.toInt().toString() : w.toString();
   }
 
   /// ← (SS) 제목 / 운동 이름들 · 오늘 신발코인
@@ -636,6 +879,7 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
                     group: e.value,
                     last: e.key == groups.length - 1,
                     onRemoveSet: () => _removeSet(index, e.key),
+                    showAddDropset: !_dropsetHidden(context.watch<HollyProvider>()),
                     onAddDropset: () => _addDropset(index, e.key),
                     onRemoveDropset: (di) => _removeDropset(index, e.key, di),
                     onChanged: () => setState(() {}), // 저장 안 됨 표시 갱신
@@ -853,16 +1097,20 @@ class _SetGroupWidget extends StatelessWidget {
   final _SetGroup group;
   final bool last;
   final VoidCallback onRemoveSet;
+  final bool showAddDropset; // false = '드롭세트 추가' 버튼 숨김 (이미 있는 DROP 줄은 보임)
   final VoidCallback onAddDropset;
   final void Function(int) onRemoveDropset;
   final VoidCallback onChanged;
   final bool tutorial;
+  final bool focus; // 집중모드 모양
 
   const _SetGroupWidget({
     this.tutorial = false,
+    this.focus = false,
     this.last = false,
     required this.group,
     required this.onRemoveSet,
+    required this.showAddDropset,
     required this.onAddDropset,
     required this.onRemoveDropset,
     required this.onChanged,
@@ -870,6 +1118,7 @@ class _SetGroupWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (focus) return _focusBuild();
     return Column(
       children: [
         _target(tutorial, 'log_set', _row('${group.setNumber}', group.main, false, onRemoveSet),
@@ -879,7 +1128,7 @@ class _SetGroupWidget extends StatelessWidget {
             'log_drop_row',
             _row('DROP', e.value, true, () => onRemoveDropset(e.key)),
             canNext: () => _filled(e.value))),
-        Align(
+        if (showAddDropset) Align(
           alignment: Alignment.centerLeft,
           child: _target(tutorial, 'log_drop', GestureDetector(
             behavior: HitTestBehavior.opaque,
@@ -895,6 +1144,97 @@ class _SetGroupWidget extends StatelessWidget {
         if (!last)
           const Divider(height: 8, thickness: 1.5, color: Color(0xFFE6CFAB)),
       ],
+    );
+  }
+
+  // 집중모드: '1세트' · [무게 kg] [횟수 회] ✕ / ↳ 드롭세트 추가 / 아래 구분선
+  Widget _focusBuild() {
+    return Container(
+      decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: F.line))),
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _focusRow('${group.setNumber}세트', group.main, false, onRemoveSet),
+          for (var d = 0; d < group.dropsets.length; d++)
+            _focusRow('DROP', group.dropsets[d], true, () => onRemoveDropset(d)),
+          if (showAddDropset) Padding(
+            padding: const EdgeInsets.only(left: 54),
+            child: GestureDetector(
+              onTap: onAddDropset,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                decoration:
+                    BoxDecoration(color: F.bg, borderRadius: BorderRadius.circular(8)),
+                child: Text('↳ 드롭세트 추가',
+                    style: F.t(13, weight: FontWeight.w600, color: F.ink2)),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _focusRow(String label, _SetInput input, bool isDrop, VoidCallback onRemove) {
+    Widget field(String title, TextEditingController c, String saved, String unit) =>
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: F.t(13, color: F.sub)),
+              const SizedBox(height: 6),
+              _Num(
+                  controller: c,
+                  savedText: saved,
+                  hint: '',
+                  onChanged: onChanged,
+                  focus: true,
+                  unit: unit),
+            ],
+          ),
+        );
+    return Padding(
+      padding: const EdgeInsets.only(top: 14, bottom: 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          SizedBox(
+            width: 44,
+            height: 52,
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: isDrop
+                  ? Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
+                      decoration: BoxDecoration(
+                          color: F.blueSoft, borderRadius: BorderRadius.circular(6)),
+                      child: Text('DROP',
+                          maxLines: 1,
+                          softWrap: false,
+                          style: F.t(10, weight: FontWeight.w700, color: F.blue)),
+                    )
+                  : Text(label,
+                      maxLines: 1,
+                      softWrap: false,
+                      style: F.t(16, weight: FontWeight.w700)),
+            ),
+          ),
+          const SizedBox(width: 10),
+          field('무게', input.weightController, input.savedWeight, 'kg'),
+          const SizedBox(width: 10),
+          field('횟수', input.repsController, input.savedReps, '회'),
+          SizedBox(
+            width: 36,
+            height: 52,
+            child: IconButton(
+              padding: EdgeInsets.zero,
+              icon: const Icon(Icons.close_rounded, color: F.faint, size: 22),
+              onPressed: onRemove,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -961,16 +1301,54 @@ class _Num extends StatelessWidget {
   final String savedText; // 저장된 값과 다르면 칸을 회색으로
   final String hint;
   final VoidCallback onChanged;
+  final bool focus; // 집중모드: 회색 칸 + 오른쪽 정렬 숫자 + 단위
+  final String unit;
   const _Num({
     required this.controller,
     required this.savedText,
     required this.hint,
     required this.onChanged,
+    this.focus = false,
+    this.unit = '',
   });
 
   @override
   Widget build(BuildContext context) {
     final unsaved = controller.text != savedText;
+    if (focus) {
+      // 저장 안 됨 = 진한 회색 칸 + 흰 글씨 (기본 모드와 같은 규칙)
+      return Container(
+        height: 52,
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        decoration: BoxDecoration(
+          color: unsaved ? const Color(0xFFA7B0BA) : F.bg,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(children: [
+          Expanded(
+            child: TextField(
+              controller: controller,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[\d.]'))],
+              textAlign: TextAlign.right,
+              textInputAction: TextInputAction.next,
+              onChanged: (_) => onChanged(),
+              style: F.t(22,
+                  weight: FontWeight.w700, color: unsaved ? Colors.white : F.ink),
+              onTap: () => controller.selection =
+                  TextSelection(baseOffset: 0, extentOffset: controller.text.length),
+              decoration: const InputDecoration(
+                border: InputBorder.none,
+                isCollapsed: true,
+                focusedBorder: InputBorder.none,
+              ),
+            ),
+          ),
+          const SizedBox(width: 4),
+          Text(unit, style: F.t(15, color: unsaved ? Colors.white : F.sub)),
+        ]),
+      );
+    }
     return Container(
       height: 52,
       alignment: Alignment.center,
