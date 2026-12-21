@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../../../core/widgets/n2.dart';
 import '../../../data/models/adventure_model.dart';
+import '../../adventure/provider/adventure_provider.dart';
+import 'reroll_flow.dart';
 
 /// 캐릭터 세부 스탯 (시안 N2 CharStatSheetB2, 2026-12-08)
 /// 캐릭터 화면 능력치 띠를 누르면 아래에서 올라옴.
@@ -11,16 +14,20 @@ Future<void> showStatDetailSheet(BuildContext context, CharacterStatModel stat) 
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
     barrierColor: const Color(0x732B1A10),
-    builder: (_) => _StatDetailSheet(stat: stat),
+    builder: (_) => _StatDetailSheet(initial: stat),
   );
 }
 
 class _StatDetailSheet extends StatelessWidget {
-  final CharacterStatModel stat;
-  const _StatDetailSheet({required this.stat});
+  final CharacterStatModel initial;
+  const _StatDetailSheet({required this.initial});
 
   @override
   Widget build(BuildContext context) {
+    // 다시 돌리면 바뀐 값이 바로 보이게 목록에서 다시 찾음
+    final stat = context.watch<AdventureProvider>().myCharacters.firstWhere(
+        (c) => c.statId == initial.statId,
+        orElse: () => initial);
     final g = stat.growth;
     final info = stat.hasGrowthInfo;
     final bottom = MediaQuery.of(context).viewPadding.bottom;
@@ -50,7 +57,7 @@ class _StatDetailSheet extends StatelessWidget {
                   borderRadius: BorderRadius.circular(3)),
             ),
             const SizedBox(height: 12),
-            _header(context),
+            _header(context, stat),
             const SizedBox(height: 12),
             _StatCard(
               icon: 'assets/images/n2/icon_sword.png',
@@ -60,6 +67,8 @@ class _StatDetailSheet extends StatelessWidget {
               base: stat.baseAtk,
               growthMin: info ? g![0] : null,
               growthMax: info ? g![1] : null,
+              gains: [for (final e in stat.gains) e[1]],
+              onReroll: () => startReroll(context, stat, RerollStat.atk),
             ),
             const SizedBox(height: 10),
             _StatCard(
@@ -70,6 +79,8 @@ class _StatDetailSheet extends StatelessWidget {
               base: stat.baseDef,
               growthMin: info ? g![2] : null,
               growthMax: info ? g![3] : null,
+              gains: [for (final e in stat.gains) e[2]],
+              onReroll: () => startReroll(context, stat, RerollStat.def),
             ),
             const SizedBox(height: 10),
             _StatCard(
@@ -80,16 +91,18 @@ class _StatDetailSheet extends StatelessWidget {
               base: stat.baseHp,
               growthMin: info ? g![4] : null,
               growthMax: info ? g![5] : null,
+              gains: [for (final e in stat.gains) e[3]],
+              onReroll: () => startReroll(context, stat, RerollStat.hp),
             ),
             const SizedBox(height: 10),
-            _doubleAttack(),
+            _doubleAttack(stat),
           ],
         ),
       ),
     );
   }
 
-  Widget _header(BuildContext context) {
+  Widget _header(BuildContext context, CharacterStatModel stat) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -183,7 +196,7 @@ class _StatDetailSheet extends StatelessWidget {
     );
   }
 
-  Widget _doubleAttack() {
+  Widget _doubleAttack(CharacterStatModel stat) {
     final c = stat.doubleAttackChance;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -231,6 +244,8 @@ class _StatCard extends StatelessWidget {
   final int? base;
   final int? growthMin;
   final int? growthMax;
+  final List<int> gains; // 레벨업마다 오른 양
+  final VoidCallback onReroll;
 
   const _StatCard({
     required this.icon,
@@ -240,6 +255,8 @@ class _StatCard extends StatelessWidget {
     this.base,
     this.growthMin,
     this.growthMax,
+    this.gains = const [],
+    required this.onReroll,
   });
 
   @override
@@ -281,8 +298,65 @@ class _StatCard extends StatelessWidget {
             const SizedBox(height: 10),
             _luck(),
           ],
+          if (gains.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            _gainRow(),
+          ],
         ],
       ),
+    );
+  }
+
+  // ③ 레벨업마다 오른 양 + 다시 돌리기 (제일 낮은 칸이 빨간색 = 다시 돌릴 칸)
+  Widget _gainRow() {
+    final low = gains.reduce((a, b) => a < b ? a : b);
+    final done = low >= growthMax!;
+    final lowIndex = gains.indexOf(low);
+    return Row(
+      children: [
+        Expanded(
+          child: Wrap(
+            spacing: 4,
+            runSpacing: 4,
+            children: [
+              for (var i = 0; i < gains.length; i++)
+                Container(
+                  constraints: const BoxConstraints(minWidth: 26),
+                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: !done && i == lowIndex
+                        ? const Color(0xFFF7DDD8)
+                        : gains[i] >= growthMax!
+                            ? const Color(0xFFE3EFCF)
+                            : const Color(0xFFF3E6D3),
+                    borderRadius: BorderRadius.circular(7),
+                    border: Border.all(
+                        color: !done && i == lowIndex
+                            ? const Color(0xFFA8392E)
+                            : const Color(0x335A3A20)),
+                  ),
+                  child: Text('+${gains[i]}',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                          fontSize: 12, fontWeight: FontWeight.w700, color: N2.ink)),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 8),
+        if (done)
+          const Text('모두 최고!',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: N2.green))
+        else
+          SizedBox(
+            width: 104,
+            child: N2Button(
+                label: '다시 돌리기', height: 36, kind: N2ButtonKind.orange, onPressed: onReroll,
+                child: const Text('다시 돌리기',
+                    style: TextStyle(
+                        fontSize: 13, fontWeight: FontWeight.w800, color: N2.ink))),
+          ),
+      ],
     );
   }
 

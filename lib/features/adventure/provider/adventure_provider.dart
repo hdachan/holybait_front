@@ -20,8 +20,10 @@ class AdventureProvider extends ChangeNotifier {
   List<int> slotCosts = const [0, 0, 0, 0, 500, 1000, 1500, 2500, 3500, 5000];
 
   // 다음 슬롯 확장 비용 (-1이면 최대)
+  int extraSlotCost = -1; // 11칸부터 한 칸 가격 (서버가 알려 줌, -1 = 더 못 엶)
+
   int get nextSlotCost =>
-      slotCount < slotCosts.length ? slotCosts[slotCount] : -1;
+      slotCount < slotCosts.length ? slotCosts[slotCount] : extraSlotCost;
 
   bool isLoading = false;
   bool isCheckingPending = false;
@@ -71,6 +73,7 @@ class AdventureProvider extends ChangeNotifier {
       final prices = await _repository.getPrices();
       gachaCost = prices.gachaCost;
       slotCosts = prices.slotCosts;
+      extraSlotCost = prices.extraSlotCost;
       notifyListeners();
     } catch (_) {}
   }
@@ -106,13 +109,8 @@ class AdventureProvider extends ChangeNotifier {
   Future<bool> selectCharacter(int statId) async {
     try {
       final updated = await _repository.selectCharacter(statId);
-      myCharacters = myCharacters.map((c) => CharacterStatModel(
-        statId: c.statId, characterId: c.characterId,
-        characterName: c.characterName, imageKey: c.imageKey,
-        isActive: c.statId == statId,
-        level: c.level, exp: c.exp, requiredExp: c.requiredExp,
-        atk: c.atk, def: c.def, hp: c.hp, maxHp: c.maxHp,
-      )).toList();
+      myCharacters =
+          myCharacters.map((c) => c.withActive(c.statId == statId)).toList();
       activeCharacter = updated;
       notifyListeners();
       return true;
@@ -164,6 +162,18 @@ class AdventureProvider extends ChangeNotifier {
     } finally {
       isLoading = false;
       notifyListeners();
+    }
+  }
+
+  // 다시 돌리기 (stat: ATK / DEF / HP) — 실패하면 null, 사유는 error
+  Future<RerollResult?> reroll(int statId, int materialId, String stat) async {
+    try {
+      final result = await _repository.reroll(statId, materialId, stat);
+      await loadStages(); // 재료로 쓴 캐릭터가 사라진 목록으로
+      return result;
+    } catch (e) {
+      error = serverErrorMessage(e);
+      return null;
     }
   }
 

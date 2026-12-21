@@ -42,6 +42,12 @@ class AdventureRemoteDataSource {
   }
 
   // 슬롯 확장 구매
+  Future<RerollResult> reroll(int statId, int materialId, String stat) async {
+    final res = await _dio.post('/adventures/character/$statId/reroll',
+        queryParameters: {'materialId': materialId, 'stat': stat});
+    return RerollResult.fromJson(res.data);
+  }
+
   Future<SlotExpandModel> expandSlot() async {
     final res = await _dio.post('/adventures/slots/expand');
     return SlotExpandModel.fromJson(res.data);

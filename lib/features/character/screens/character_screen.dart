@@ -117,6 +117,17 @@ class _CharacterScreenState extends State<CharacterScreen> {
     }
   }
 
+  // 세부 스탯 (다시 돌리기로 캐릭터 수가 줄면 보던 캐릭터의 자리를 다시 찾음)
+  Future<void> _openStats(CharacterStatModel stat) async {
+    await showStatDetailSheet(context, stat);
+    if (!mounted) return;
+    final i = context
+        .read<AdventureProvider>()
+        .myCharacters
+        .indexWhere((c) => c.statId == stat.statId);
+    if (i >= 0 && i != _currentPage) setState(() => _currentPage = i);
+  }
+
   void _openShop() {
     Navigator.push(context, MaterialPageRoute(builder: (_) => const ShopScreen()))
         .then((_) {
@@ -223,7 +234,9 @@ class _CharacterScreenState extends State<CharacterScreen> {
                                 ),
                               ),
                               const SizedBox(height: 12),
-                              _StatsStrip(stat: currentStat),
+                              _StatsStrip(
+                                  stat: currentStat,
+                                  onTap: () => _openStats(currentStat)),
                               const SizedBox(height: 12),
                               _Slots(
                                 characters: characters,
@@ -599,7 +612,8 @@ class _EquipButton extends StatelessWidget {
 // ── 능력치: 햇빛에 바랜 천 띠 ──
 class _StatsStrip extends StatelessWidget {
   final CharacterStatModel stat;
-  const _StatsStrip({required this.stat});
+  final VoidCallback onTap;
+  const _StatsStrip({required this.stat, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -608,7 +622,7 @@ class _StatsStrip extends StatelessWidget {
       style: PressStyles.wood,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: () => showStatDetailSheet(context, stat),
+        onTap: onTap,
         child: Semantics(
           button: true,
           label: '세부 스탯 보기',
@@ -754,9 +768,9 @@ class _Slots extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final adventure = context.watch<AdventureProvider>();
-    // 가진 슬롯 + (최대가 아니면) 살 수 있는 칸 1개
+    // 가진 슬롯 + 살 수 있는 칸 1개
     final displayCount =
-        adventure.slotCount < 10 ? adventure.slotCount + 1 : adventure.slotCount;
+        adventure.nextSlotCost >= 0 ? adventure.slotCount + 1 : adventure.slotCount;
 
     return Container(
       padding: const EdgeInsets.all(10),

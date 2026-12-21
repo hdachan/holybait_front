@@ -43,6 +43,8 @@ class CharacterStatModel {
   final int? baseHp;
   final List<int>? growth; // {atkMin, atkMax, defMin, defMax, hpMin, hpMax}
   final int? maxLevel;
+  /// 레벨업마다 오른 양 [레벨, 공격, 방어, 체력] (다시 돌리기). 예전 규칙으로 오른 레벨은 없음
+  final List<List<int>> gains;
 
   CharacterStatModel({
     required this.statId, required this.characterId,
@@ -53,7 +55,18 @@ class CharacterStatModel {
     required this.hp, required this.maxHp,
     this.doubleAttackChance,
     this.baseAtk, this.baseDef, this.baseHp, this.growth, this.maxLevel,
+    this.gains = const [],
   });
+
+  CharacterStatModel withActive(bool active) => CharacterStatModel(
+        statId: statId, characterId: characterId,
+        characterName: characterName, imageKey: imageKey,
+        isActive: active, level: level, exp: exp, requiredExp: requiredExp,
+        atk: atk, def: def, hp: hp, maxHp: maxHp,
+        doubleAttackChance: doubleAttackChance,
+        baseAtk: baseAtk, baseDef: baseDef, baseHp: baseHp,
+        growth: growth, maxLevel: maxLevel, gains: gains,
+      );
 
   double get expProgress => (exp / requiredExp).clamp(0.0, 1.0);
 
@@ -80,7 +93,21 @@ class CharacterStatModel {
         baseHp: json['baseHp'],
         growth: (json['growth'] as List?)?.map((e) => (e as num).toInt()).toList(),
         maxLevel: json['maxLevel'],
+        gains: ((json['gains'] as List?) ?? const [])
+            .map((e) => (e as List).map((n) => n as int).toList())
+            .toList(),
       );
+}
+
+// 다시 돌리기 결과: level 레벨업 때 오른 양이 before → after
+class RerollResult {
+  final int level;
+  final int before;
+  final int after;
+  const RerollResult({required this.level, required this.before, required this.after});
+
+  factory RerollResult.fromJson(Map<String, dynamic> json) => RerollResult(
+      level: json['level'], before: json['before'], after: json['after']);
 }
 
 // 보상 확인 응답
@@ -164,11 +191,15 @@ class ShopPricesModel {
   final int gachaCost;        // 뽑기 1회 비용
   final List<int> slotCosts;  // 슬롯 확장 가격표 (인덱스 = 현재 슬롯 수)
 
-  ShopPricesModel({required this.gachaCost, required this.slotCosts});
+  final int extraSlotCost; // 11칸부터 한 칸 가격 (-1 = 예전 서버, 더 못 엶)
+
+  ShopPricesModel(
+      {required this.gachaCost, required this.slotCosts, this.extraSlotCost = -1});
 
   factory ShopPricesModel.fromJson(Map<String, dynamic> json) =>
       ShopPricesModel(
         gachaCost: json['gachaCost'],
         slotCosts: (json['slotCosts'] as List).map((e) => e as int).toList(),
+        extraSlotCost: json['extraSlotCost'] ?? -1,
       );
 }
