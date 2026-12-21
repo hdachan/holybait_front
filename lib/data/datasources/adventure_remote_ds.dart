@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import '../../core/network/api_client.dart';
 import '../models/adventure_model.dart';
+import '../models/battle_model.dart';
 
 class AdventureRemoteDataSource {
   final Dio _dio = ApiClient.dio;
@@ -46,12 +47,12 @@ class AdventureRemoteDataSource {
     return SlotExpandModel.fromJson(res.data);
   }
 
-  // 미수령 배틀 조회 — 없으면 null 반환 (204 No Content)
-  Future<BattleStartResult?> getPendingBattle() async {
+  // 끝내지 않은 배틀 조회 — 없으면 null 반환 (204 No Content)
+  Future<BattleModel?> getPendingBattle() async {
     try {
       final res = await _dio.get('/adventures/pending');
       if (res.statusCode == 204 || res.data == null) return null;
-      return BattleStartResult.fromJson(res.data as Map<String, dynamic>);
+      return BattleModel.fromJson(res.data as Map<String, dynamic>);
     } catch (_) {
       return null;
     }
@@ -62,10 +63,17 @@ class AdventureRemoteDataSource {
     await _dio.delete('/adventures/$battleId/abandon');
   }
 
-  Future<BattleStartResult> startBattle(int stageId) async {
+  Future<BattleModel> startBattle(int stageId) async {
     final res = await _dio.post('/adventures/start',
         queryParameters: {'stageId': stageId});
-    return BattleStartResult.fromJson(res.data);
+    return BattleModel.fromJson(res.data);
+  }
+
+  // 룰렛 카드 고르기 (turn = 룰렛이 나온 턴). 같은 요청을 다시 보내도 한 번만 처리됨
+  Future<BattleModel> pickCard(int battleId, int turn, int card) async {
+    final res = await _dio.post('/adventures/$battleId/pick',
+        queryParameters: {'turn': turn, 'card': card});
+    return BattleModel.fromJson(res.data);
   }
 
   Future<BattleConfirmResult> confirmRewards(int battleId) async {

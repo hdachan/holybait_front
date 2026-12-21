@@ -17,8 +17,9 @@ class PlanetProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> loadPlanets() async {
-    isLoading = true;
+  // silent = 이미 보이는 목록은 그대로 두고 새 값으로만 바꿈 (배틀을 마치고 돌아왔을 때)
+  Future<void> loadPlanets({bool silent = false}) async {
+    isLoading = !silent || planets.isEmpty;
     error = null;
     notifyListeners();
     try {

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../data/models/adventure_model.dart';
+import '../../../data/models/battle_model.dart';
 import '../../../data/repositories/adventure_repository.dart';
 import '../../../core/error/server_error.dart';
 
@@ -9,8 +10,8 @@ class AdventureProvider extends ChangeNotifier {
   List<StageModel> stages = [];
   List<CharacterStatModel> myCharacters = [];
   CharacterStatModel? activeCharacter;
-  BattleStartResult? currentBattle;
-  BattleStartResult? pendingBattle;
+  BattleModel? currentBattle;
+  BattleModel? pendingBattle;
   BattleConfirmResult? confirmResult;
   int slotCount = 4; // 기본 슬롯 수
 
@@ -75,7 +76,7 @@ class AdventureProvider extends ChangeNotifier {
   }
 
   // 미수령 배틀 체크
-  Future<BattleStartResult?> checkPendingBattle() async {
+  Future<BattleModel?> checkPendingBattle() async {
     isCheckingPending = true;
     notifyListeners();
     try {
@@ -122,7 +123,7 @@ class AdventureProvider extends ChangeNotifier {
     }
   }
 
-  Future<BattleStartResult?> startBattle(int stageId) async {
+  Future<BattleModel?> startBattle(int stageId) async {
     isLoading = true;
     error = null;
     notifyListeners();
@@ -130,11 +131,21 @@ class AdventureProvider extends ChangeNotifier {
       currentBattle = await _repository.startBattle(stageId);
       return currentBattle;
     } catch (e) {
-      error = e.toString();
+      // 서버 사유("신발코인이 부족합니다." 등). 없으면 화면의 기본 문구
+      error = serverErrorMessage(e);
       return null;
     } finally {
       isLoading = false;
       notifyListeners();
+    }
+  }
+
+  // 룰렛 카드 고르기 — 실패하면 null (배틀 화면이 "다시 연결"로 다시 보냄)
+  Future<BattleModel?> pickCard(int battleId, int turn, int card) async {
+    try {
+      return await _repository.pickCard(battleId, turn, card);
+    } catch (_) {
+      return null;
     }
   }
 

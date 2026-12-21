@@ -83,74 +83,6 @@ class CharacterStatModel {
       );
 }
 
-// 배틀 턴 로그
-class TurnLog {
-  final int turn;
-  final String actor;
-  final int damage;
-  final bool isDoubleAttack;
-  final int playerHpAfter;
-  final int monsterHpAfter;
-
-  TurnLog({
-    required this.turn, required this.actor, required this.damage,
-    required this.isDoubleAttack, required this.playerHpAfter,
-    required this.monsterHpAfter,
-  });
-
-  bool get isPlayer => actor == 'PLAYER';
-
-  factory TurnLog.fromJson(Map<String, dynamic> json) => TurnLog(
-    turn: json['turn'], actor: json['actor'], damage: json['damage'],
-    isDoubleAttack: json['isDoubleAttack'] ?? false,
-    playerHpAfter: json['playerHpAfter'],
-    monsterHpAfter: json['monsterHpAfter'],
-  );
-}
-
-// 배틀 시작 응답
-class BattleStartResult {
-  final int battleId;
-  final String result;
-  final String monsterName;
-  final int monsterLevel;
-  final int monsterHp;
-  final int monsterAtk;
-  final int monsterDef;
-  final String? monsterImageKey;
-  final String? monsterAttackEffect; // 몬스터 공격 이펙트 이름 (null = 앱 기본 발톱 3줄)
-  final String? playerAttackEffect; // 내 공격 이펙트 = 가방에서 착용한 것 (null = 앱 기본 불꽃 베기)
-  final int playerMaxHp;
-  final int playerAtk;
-  final int playerDef;
-  final List<TurnLog> logs;
-
-  BattleStartResult({
-    required this.battleId, required this.result,
-    required this.monsterName, required this.monsterLevel,
-    required this.monsterHp, required this.monsterAtk,
-    required this.monsterDef, this.monsterImageKey, this.monsterAttackEffect,
-    this.playerAttackEffect,
-    required this.playerMaxHp, required this.playerAtk,
-    required this.playerDef, required this.logs,
-  });
-
-  bool get isWin => result == 'WIN';
-
-  factory BattleStartResult.fromJson(Map<String, dynamic> json) =>
-      BattleStartResult(
-        battleId: json['battleId'], result: json['result'],
-        monsterName: json['monsterName'], monsterLevel: json['monsterLevel'],
-        monsterHp: json['monsterHp'], monsterAtk: json['monsterAtk'],
-        monsterDef: json['monsterDef'], monsterImageKey: json['monsterImageKey'],
-        monsterAttackEffect: json['monsterAttackEffect'],
-        playerAttackEffect: json['playerAttackEffect'],
-        playerMaxHp: json['playerMaxHp'], playerAtk: json['playerAtk'],
-        playerDef: json['playerDef'],
-        logs: (json['logs'] as List).map((e) => TurnLog.fromJson(e)).toList(),
-      );
-}
-
 // 보상 확인 응답
 class BattleConfirmResult {
   final String result;
@@ -170,6 +102,8 @@ class BattleConfirmResult {
   final int? prevMaxHp;
   final String? droppedCharacterName;
   final String? droppedCharacterImageKey;
+  final int materialGained; // 흔한 재료 (졌을 때도 조금)
+  final String? openedStage; // 새로 열린 스테이지 (예: 1-2)
 
   BattleConfirmResult({
     required this.result, required this.expGained, required this.goldGained,
@@ -179,6 +113,8 @@ class BattleConfirmResult {
     this.prevLevel, this.prevAtk, this.prevDef, this.prevMaxHp,
     this.droppedCharacterName,
     this.droppedCharacterImageKey,
+    this.materialGained = 0,
+    this.openedStage,
   });
 
   bool get isWin => result == 'WIN';
@@ -196,6 +132,8 @@ class BattleConfirmResult {
         prevDef: json['prevDef'], prevMaxHp: json['prevMaxHp'],
         droppedCharacterName: json['droppedCharacterName'],
         droppedCharacterImageKey: json['droppedCharacterImageKey'],
+        materialGained: json['materialGained'] ?? 0,
+        openedStage: json['openedStage'],
       );
 }
 

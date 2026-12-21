@@ -40,10 +40,18 @@ class _PlanetScreenState extends State<PlanetScreen> {
     super.dispose();
   }
 
-  void _open(PlanetModel planet) => Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => PlanetDetailScreen(planet: planet)),
-      );
+  void _open(PlanetModel planet) {
+    if (!planet.unlocked) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('앞 행성의 마지막 스테이지를 이기면 열려요.')));
+      return;
+    }
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => PlanetDetailScreen(planet: planet)),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -160,8 +168,19 @@ class _PlanetPage extends StatelessWidget {
                   if (isActive) const Positioned.fill(child: _PinkAura()),
                   Padding(
                     padding: const EdgeInsets.all(8),
-                    child: _PlanetImage(index: index, imageKey: planet.imageKey, isActive: isActive),
+                    child: Opacity(
+                      opacity: planet.unlocked ? 1 : 0.35,
+                      child: _PlanetImage(
+                          index: index, imageKey: planet.imageKey, isActive: isActive, name: planet.name),
+                    ),
                   ),
+                  if (!planet.unlocked)
+                    Container(
+                      width: 76,
+                      height: 76,
+                      decoration: N2.box(radius: 38),
+                      child: const Icon(Icons.lock_rounded, size: 36, color: N2.ink),
+                    ),
                 ],
               ),
             ),
@@ -205,7 +224,10 @@ class _PlanetPage extends StatelessWidget {
             color: N2.chip,
             borderRadius: BorderRadius.circular(14),
           ),
-          child: Text('탐험 구역 ${planet.stages.length}개',
+          child: Text(
+              planet.unlocked
+                  ? '스테이지 ${planet.clearedCount} / ${planet.stages.length} 깸'
+                  : '앞 행성을 깨면 열려요',
               style: const TextStyle(
                   fontSize: 12, fontWeight: FontWeight.w800, color: N2.ink)),
         ),
@@ -446,7 +468,9 @@ class _PlanetImage extends StatefulWidget {
   final int index;
   final String? imageKey;
   final bool isActive;
-  const _PlanetImage({required this.index, this.imageKey, this.isActive = false});
+  final String name;
+  const _PlanetImage(
+      {required this.index, this.imageKey, this.isActive = false, required this.name});
 
   static const _customCount = 3;
 
@@ -485,9 +509,11 @@ class _PlanetImageState extends State<_PlanetImage>
   @override
   Widget build(BuildContext context) {
     if (widget.index >= _PlanetImage._customCount) {
-      return _PlanetAnimation(imageKey: widget.imageKey, isActive: widget.isActive);
+      return _PlanetAnimation(
+          imageKey: widget.imageKey, isActive: widget.isActive, name: widget.name);
     }
-    final fallback = _PlanetAnimation(imageKey: widget.imageKey, isActive: widget.isActive);
+    final fallback = _PlanetAnimation(
+        imageKey: widget.imageKey, isActive: widget.isActive, name: widget.name);
     return AnimatedBuilder(
       animation: _float,
       builder: (_, child) => Transform.translate(
@@ -507,7 +533,8 @@ class _PlanetImageState extends State<_PlanetImage>
 class _PlanetAnimation extends StatefulWidget {
   final String? imageKey;
   final bool isActive;
-  const _PlanetAnimation({this.imageKey, this.isActive = false});
+  final String name;
+  const _PlanetAnimation({this.imageKey, this.isActive = false, required this.name});
 
   @override
   State<_PlanetAnimation> createState() => _PlanetAnimationState();
@@ -552,8 +579,20 @@ class _PlanetAnimationState extends State<_PlanetAnimation>
       'assets/images/space/$key/${key}_$frameNum.png',
       fit: BoxFit.contain,
       gaplessPlayback: true,
-      errorBuilder: (_, __, ___) =>
-          const Center(child: Text('🌍', style: TextStyle(fontSize: 80))),
+      // 그림이 아직 없는 행성: 이름을 적은 네모 박스 (임시)
+      errorBuilder: (_, __, ___) => Center(
+        child: Container(
+          width: 200,
+          height: 200,
+          alignment: Alignment.center,
+          padding: const EdgeInsets.all(12),
+          decoration: N2.box(radius: 20),
+          child: Text('${widget.name}\n(그림 준비 중)',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                  fontSize: 18, height: 1.4, fontWeight: FontWeight.w800, color: N2.inkSub)),
+        ),
+      ),
     );
   }
 }

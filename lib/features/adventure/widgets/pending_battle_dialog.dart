@@ -4,7 +4,7 @@ import '../../currency/provider/currency_provider.dart';
 import '../provider/adventure_provider.dart';
 import '../screens/battle_screen.dart';
 
-// 끝까지 보지 않고 나간 배틀(보상 미수령)이 있으면 이어서 보기 / 포기 선택
+// 끝내지 않은 배틀(싸우는 중이거나 보상 미수령)이 있으면 이어서 하기 / 포기 선택
 // 앱을 켰을 때(MainScreen)와 행성에 들어갈 때(PlanetDetailScreen) 호출
 Future<void> checkPendingBattleAndPrompt(BuildContext context) async {
   final provider = context.read<AdventureProvider>();
@@ -22,7 +22,7 @@ Future<void> checkPendingBattleAndPrompt(BuildContext context) async {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('${pending.monsterName}와(과)의 배틀을 끝까지 보지 않고 나갔어요.\n이어서 보고 보상을 받을까요?',
+          Text('${pending.monsterName}와(과)의 배틀이 끝나지 않았어요.\n멈춘 곳부터 이어서 할까요?',
               style: const TextStyle(color: Colors.white70)),
           const SizedBox(height: 12),
           Text('포기하면 사용한 신발코인은 돌아오지 않아요.',
@@ -54,7 +54,7 @@ Future<void> checkPendingBattleAndPrompt(BuildContext context) async {
     final currency = context.read<CurrencyProvider>();
     await Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => BattleScreen(battleResult: pending)),
+      MaterialPageRoute(builder: (_) => BattleScreen(battle: pending)),
     );
     provider.loadStages();
     currency.load();

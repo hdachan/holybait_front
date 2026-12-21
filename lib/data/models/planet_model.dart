@@ -9,6 +9,16 @@ class PlanetStageModel {
   final int requiredSteps;
   final String? imageKey;
   final int sortOrder;
+  final String? code; // 1-1 (예전 구역이면 null)
+  final bool unlocked; // 앞 스테이지를 이겨서 들어갈 수 있음
+  final bool cleared; // 한 번이라도 이김
+  final String? monsterName;
+  // 이기면 받는 것
+  final int expReward;
+  final int goldReward;
+  final int materialReward;
+
+  String get label => code ?? '구역 $sortOrder';
 
   PlanetStageModel({
     required this.id,
@@ -20,6 +30,13 @@ class PlanetStageModel {
     this.requiredSteps = 0,
     this.imageKey,
     required this.sortOrder,
+    this.code,
+    this.unlocked = true,
+    this.cleared = false,
+    this.monsterName,
+    this.expReward = 0,
+    this.goldReward = 0,
+    this.materialReward = 0,
   });
 
   factory PlanetStageModel.fromJson(Map<String, dynamic> json) =>
@@ -33,6 +50,13 @@ class PlanetStageModel {
         requiredSteps: json['requiredSteps'] ?? 0,
         imageKey: json['imageKey'],
         sortOrder: json['sortOrder'] ?? 1,
+        code: json['code'],
+        unlocked: json['unlocked'] ?? true,
+        cleared: json['cleared'] ?? false,
+        monsterName: json['monsterName'],
+        expReward: json['expReward'] ?? 0,
+        goldReward: json['goldReward'] ?? 0,
+        materialReward: json['materialReward'] ?? 0,
       );
 }
 
@@ -44,6 +68,10 @@ class PlanetModel {
   final String? imageKey;
   final String? theme;
   final List<PlanetStageModel> stages;
+
+  /// 첫 스테이지가 열렸으면 들어갈 수 있음
+  bool get unlocked => stages.isEmpty || stages.first.unlocked;
+  int get clearedCount => stages.where((s) => s.cleared).length;
 
   PlanetModel({
     required this.id,

@@ -1,5 +1,6 @@
 import '../datasources/adventure_remote_ds.dart';
 import '../models/adventure_model.dart';
+import '../models/battle_model.dart';
 
 class AdventureRepository {
   final _remote = AdventureRemoteDataSource();
@@ -14,12 +15,14 @@ class AdventureRepository {
   Future<int> getSlotCount() => _remote.getSlotCount();
   Future<ShopPricesModel> getPrices() => _remote.getPrices();
   Future<SlotExpandModel> expandSlot() => _remote.expandSlot();
-  Future<BattleStartResult?> getPendingBattle() =>
+  Future<BattleModel?> getPendingBattle() =>
       _remote.getPendingBattle();
   Future<void> abandonBattle(int battleId) =>
       _remote.abandonBattle(battleId);
-  Future<BattleStartResult> startBattle(int stageId) =>
+  Future<BattleModel> startBattle(int stageId) =>
       _remote.startBattle(stageId);
+  Future<BattleModel> pickCard(int battleId, int turn, int card) =>
+      _remote.pickCard(battleId, turn, card);
   Future<BattleConfirmResult> confirmRewards(int battleId) =>
       _remote.confirmRewards(battleId);
 }

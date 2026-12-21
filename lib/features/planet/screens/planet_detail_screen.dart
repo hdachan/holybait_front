@@ -6,8 +6,7 @@ import '../../adventure/provider/adventure_provider.dart';
 import '../../adventure/screens/battle_screen.dart';
 import '../../adventure/widgets/pending_battle_dialog.dart';
 import '../../currency/provider/currency_provider.dart';
-import '../../auth/provider/auth_provider.dart';
-import '../../../core/constants/feature_flags.dart';
+import '../provider/planet_provider.dart';
 import '../../../core/widgets/press_bounce.dart';
 
 class PlanetDetailScreen extends StatefulWidget {
@@ -19,8 +18,15 @@ class PlanetDetailScreen extends StatefulWidget {
 }
 
 class _PlanetDetailScreenState extends State<PlanetDetailScreen> {
-  final PageController _pageController = PageController();
-  int _currentPage = 0;
+  // 아직 안 깬 첫 스테이지부터 보여 줌 (다 깼으면 마지막)
+  late int _currentPage = _firstPage();
+  late final PageController _pageController = PageController(initialPage: _currentPage);
+
+  int _firstPage() {
+    final stages = widget.planet.stages;
+    final i = stages.indexWhere((s) => s.unlocked && !s.cleared);
+    return i >= 0 ? i : (stages.isEmpty ? 0 : stages.length - 1);
+  }
 
   @override
   void dispose() {
@@ -33,8 +39,10 @@ class _PlanetDetailScreenState extends State<PlanetDetailScreen> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await context.read<AdventureProvider>().loadStages();
-      // 끝까지 보지 않고 나간 배틀이 있으면 이어서 보기 / 포기 팝업
+      // 끝내지 않은 배틀이 있으면 이어서 하기 / 포기 팝업
       if (mounted) await checkPendingBattleAndPrompt(context);
+      // 이어서 이겼으면 새로 열린 스테이지 반영
+      if (mounted) context.read<PlanetProvider>().loadPlanets(silent: true);
     });
   }
 
@@ -42,9 +50,11 @@ class _PlanetDetailScreenState extends State<PlanetDetailScreen> {
   Widget build(BuildContext context) {
     final provider = context.watch<AdventureProvider>();
     final currency = context.watch<CurrencyProvider>();
-    final auth = context.watch<AuthProvider>();
     final characterLevel = provider.activeCharacter?.level ?? 1;
-    final totalSteps = auth.user?.totalSteps ?? 0;
+    // 배틀을 마치면 목록을 다시 불러오므로 항상 최신 행성을 씀
+    final planet = context.watch<PlanetProvider>().planets.firstWhere(
+        (p) => p.id == widget.planet.id,
+        orElse: () => widget.planet);
 
     return Scaffold(
       appBar: AppBar(
@@ -63,7 +73,7 @@ class _PlanetDetailScreenState extends State<PlanetDetailScreen> {
       body: provider.isLoading
           ? const Center(
           child: CircularProgressIndicator(color: Color(0xFFF4A259)))
-          : widget.planet.stages.isEmpty
+          : planet.stages.isEmpty
           ? const Center(
           child: Text('탐험 구역이 없습니다.',
               style: TextStyle(color: Colors.white54)))
@@ -72,26 +82,16 @@ class _PlanetDetailScreenState extends State<PlanetDetailScreen> {
           PageView.builder(
             controller: _pageController,
             physics: const PageScrollPhysics(),
-            itemCount: widget.planet.stages.length,
+            itemCount: planet.stages.length,
             onPageChanged: (i) =>
                 setState(() => _currentPage = i),
             itemBuilder: (_, i) {
-              final stage = widget.planet.stages[i];
-              final isLevelLocked = characterLevel < stage.minLevel;
-              final isStepsLocked =
-                  FeatureFlags.steps && totalSteps < stage.requiredSteps;
-              final isLocked = isLevelLocked || isStepsLocked;
-              final canAfford =
-                  currency.shoeCoin >= stage.shoeCoinCost;
+              final stage = planet.stages[i];
               return _StagePage(
                 stage: stage,
-                isLocked: isLocked,
-                isLevelLocked: isLevelLocked,
-                isStepsLocked: isStepsLocked,
-                currentSteps: totalSteps,
-                canAfford: canAfford,
-                onTap: () => _onStageTap(
-                    stage, isLocked, isLevelLocked, isStepsLocked, canAfford, currency),
+                characterLevel: characterLevel,
+                canAfford: currency.shoeCoin >= stage.shoeCoinCost,
+                onTap: () => _onStageTap(stage, currency),
               );
             },
           ),
@@ -101,7 +101,7 @@ class _PlanetDetailScreenState extends State<PlanetDetailScreen> {
             right: 0,
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
-              children: List.generate(widget.planet.stages.length, (i) {
+              children: List.generate(planet.stages.length, (i) {
                 final isActive = i == _currentPage;
                 return AnimatedContainer(
                   duration: const Duration(milliseconds: 300),
@@ -123,29 +123,8 @@ class _PlanetDetailScreenState extends State<PlanetDetailScreen> {
     );
   }
 
-  void _onStageTap(PlanetStageModel stage, bool isLocked, bool isLevelLocked,
-      bool isStepsLocked, bool canAfford, CurrencyProvider currency) async {
-    if (isLevelLocked) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('Lv.${stage.minLevel} 이상부터 입장 가능합니다.'),
-        behavior: SnackBarBehavior.floating,
-        shape:
-        RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-      ));
-      return;
-    }
-    if (isStepsLocked) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('누적 걸음수 ${stage.requiredSteps}보 이상부터 입장 가능합니다.'),
-        behavior: SnackBarBehavior.floating,
-        shape:
-        RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-      ));
-      return;
-    }
-    if (!canAfford) {
+  void _onStageTap(PlanetStageModel stage, CurrencyProvider currency) async {
+    if (currency.shoeCoin < stage.shoeCoinCost) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text('신발코인이 부족합니다. (보유: ${currency.shoeCoin}개)'),
         backgroundColor: Colors.red,
@@ -169,6 +148,14 @@ class _PlanetDetailScreenState extends State<PlanetDetailScreen> {
           children: [
             Text(stage.description,
                 style: const TextStyle(color: Colors.white70)),
+            if (stage.expReward > 0) ...[
+              const SizedBox(height: 12),
+              const Text('이기면', style: TextStyle(color: Colors.white54, fontSize: 12)),
+              const SizedBox(height: 4),
+              Text(
+                  '✨ 경험치 ${stage.expReward}   💰 골드 ${stage.goldReward}   🌿 재료 ${stage.materialReward}',
+                  style: const TextStyle(color: Colors.white)),
+            ],
             const SizedBox(height: 12),
             Row(children: [
               const Text('👟 신발코인 ',
@@ -215,6 +202,8 @@ class _PlanetDetailScreenState extends State<PlanetDetailScreen> {
               borderRadius: BorderRadius.circular(10)),
           margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         ));
+        // 끝내지 않은 배틀 때문에 막혔을 수 있음 (시작 응답만 못 받은 경우 포함)
+        await checkPendingBattleAndPrompt(context);
       }
       return;
     }
@@ -223,10 +212,12 @@ class _PlanetDetailScreenState extends State<PlanetDetailScreen> {
       Navigator.push(
         context,
         MaterialPageRoute(
-            builder: (_) => BattleScreen(battleResult: result)),
+            builder: (_) => BattleScreen(battle: result)),
       ).then((_) {
         provider.loadStages();
-        if (mounted) context.read<CurrencyProvider>().load();
+        if (!mounted) return;
+        context.read<CurrencyProvider>().load();
+        context.read<PlanetProvider>().loadPlanets(silent: true);
       });
     }
   }
@@ -235,28 +226,21 @@ class _PlanetDetailScreenState extends State<PlanetDetailScreen> {
 // ── 구역 페이지 ──
 class _StagePage extends StatelessWidget {
   final PlanetStageModel stage;
-  final bool isLocked;
-  final bool isLevelLocked;
-  final bool isStepsLocked;
-  final int currentSteps;
+  final int characterLevel;
   final bool canAfford;
   final VoidCallback onTap;
 
   const _StagePage({
     required this.stage,
-    required this.isLocked,
-    required this.isLevelLocked,
-    required this.isStepsLocked,
-    required this.currentSteps,
+    required this.characterLevel,
     required this.canAfford,
     required this.onTap,
   });
 
-  String _lockedReason() {
-    if (isLevelLocked) return 'Lv.${stage.minLevel} 이상부터 입장 가능';
-    if (isStepsLocked) return '🚶 누적 ${stage.requiredSteps}보 이상부터 입장 가능';
-    return '';
-  }
+  bool get isLocked => !stage.unlocked;
+
+  // 권장 레벨보다 낮아도 들어갈 수 있음 (표시만)
+  bool get _isLowLevel => characterLevel < stage.maxLevel;
 
   @override
   Widget build(BuildContext context) {
@@ -269,9 +253,20 @@ class _StagePage extends StatelessWidget {
           fit: BoxFit.cover,
           errorBuilder: (_, __, ___) => Container(
             color: const Color(0xFF0D0A1A),
-            child: const Center(
-              child: Icon(Icons.explore_rounded,
-                  color: Colors.white24, size: 80),
+            // 배경 그림이 아직 없는 스테이지: 이름을 적은 네모 박스 (임시)
+            child: Center(
+              child: Container(
+                width: 220,
+                height: 160,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  border: Border.all(color: Colors.white24, width: 2),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Text('${stage.label}\n(배경 준비 중)',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.white38, fontSize: 18, height: 1.5)),
+              ),
             ),
           ),
         ),
@@ -316,7 +311,8 @@ class _StagePage extends StatelessWidget {
                         border: Border.all(
                             color: const Color(0xFFEF7910).withOpacity(0.5)),
                       ),
-                      child: Text('구역 ${stage.sortOrder}',
+                      child: Text(
+                          stage.cleared ? '${stage.label}  ✓ 깸' : stage.label,
                           style: const TextStyle(
                               color: Color(0xFFEF7910),
                               fontSize: 12,
@@ -324,7 +320,7 @@ class _StagePage extends StatelessWidget {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      isLocked ? '????' : stage.name,
+                      isLocked ? '????' : (stage.monsterName ?? stage.name),
                       style: const TextStyle(
                           color: Colors.white,
                           fontSize: 24,
@@ -332,7 +328,7 @@ class _StagePage extends StatelessWidget {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      isLocked ? _lockedReason() : stage.description,
+                      isLocked ? '앞 스테이지를 이기면 열려요' : stage.description,
                       style: TextStyle(
                           color: isLocked
                               ? Colors.redAccent.withOpacity(0.8)
@@ -351,9 +347,11 @@ class _StagePage extends StatelessWidget {
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Text(
-                              'Lv.${stage.minLevel}~${stage.maxLevel}',
+                              '권장 Lv.${stage.maxLevel}',
                               style: TextStyle(
-                                  color: Colors.white.withOpacity(0.6),
+                                  color: _isLowLevel && !isLocked
+                                      ? const Color(0xFFFF9B8A)
+                                      : Colors.white.withValues(alpha: 0.6),
                                   fontSize: 12)),
                         ),
                         const SizedBox(width: 8),
@@ -379,31 +377,6 @@ class _StagePage extends StatelessWidget {
                             ],
                           ),
                         ),
-                        if (FeatureFlags.steps && stage.requiredSteps > 0) ...[
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: Colors.black.withOpacity(0.4),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Row(
-                              children: [
-                                const Text('🚶',
-                                    style: TextStyle(fontSize: 12)),
-                                const SizedBox(width: 4),
-                                Text('${stage.requiredSteps}보',
-                                    style: TextStyle(
-                                        color: isStepsLocked
-                                            ? Colors.red
-                                            : const Color(0xFF66D4FF),
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.bold)),
-                              ],
-                            ),
-                          ),
-                        ],
                       ],
                     ),
                   ],

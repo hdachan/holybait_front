@@ -10,7 +10,7 @@ const _bg = Color(0xFF140A03);
 
 /// 가방: 내가 가진 아이템만. 카드를 누르면 상세(미리보기·착용) 창
 /// 없는 이펙트는 상점에서 봄 (아래 "상점에서 더 보기")
-/// (나중에 재료를 넣을 때는 type 'MATERIAL' 목록을 같은 방식으로 추가)
+/// 위쪽 재료 칸 = type MATERIAL (배틀 보상으로 쌓임)
 class BagScreen extends StatefulWidget {
   const BagScreen({super.key});
 
@@ -22,6 +22,7 @@ class _BagScreenState extends State<BagScreen> {
   final _ds = ItemRemoteDataSource();
 
   List<ItemModel> _items = const [];
+  List<ItemModel> _materials = const [];
   bool _loading = true;
   String? _error;
   EffectPreviewData? _preview;
@@ -43,10 +44,14 @@ class _BagScreenState extends State<BagScreen> {
       _error = null;
     });
     try {
-      final items = await _ds.getMyItems(type: 'EFFECT');
+      final result = await Future.wait([
+        _ds.getMyItems(type: 'EFFECT'),
+        _ds.getMyItems(type: 'MATERIAL'),
+      ]);
       if (!mounted) return;
       setState(() {
-        _items = items;
+        _items = result[0];
+        _materials = result[1].where((m) => m.quantity > 0).toList();
         _loading = false;
       });
     } catch (e) {
@@ -112,6 +117,7 @@ class _BagScreenState extends State<BagScreen> {
               : Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    if (_materials.isNotEmpty) _materialRow(),
                     const Padding(
                       padding: EdgeInsets.fromLTRB(16, 8, 16, 4),
                       child: Text('공격 이펙트',
@@ -121,6 +127,54 @@ class _BagScreenState extends State<BagScreen> {
                     _shopButton(),
                   ],
                 ),
+    );
+  }
+
+  // 재료: 그림이 생기기 전까지 이름을 적은 네모 박스 (임시)
+  Widget _materialRow() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Padding(
+          padding: EdgeInsets.fromLTRB(16, 8, 16, 8),
+          child: Text('재료',
+              style: TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.w600)),
+        ),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(
+            children: [
+              for (final m in _materials)
+                Container(
+                  width: 92,
+                  height: 80,
+                  margin: const EdgeInsets.only(right: 10),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF2A1A0E),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: Colors.white24),
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(m.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                      const SizedBox(height: 6),
+                      Text('${m.quantity}개',
+                          style: const TextStyle(
+                              color: effectAccent, fontSize: 17, fontWeight: FontWeight.w800)),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+      ],
     );
   }
 

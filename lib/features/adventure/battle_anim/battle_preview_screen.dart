@@ -2,7 +2,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
-import '../../../data/models/adventure_model.dart';
+import 'battle_demo.dart';
 import '../screens/battle_screen.dart';
 import '../../routine/save_fx/save_fx_preview_screen.dart';
 import '../../dev/press_demo_screen.dart';
@@ -75,42 +75,16 @@ class _BattlePreviewScreenState extends State<BattlePreviewScreen> {
     setState(() => _frames = {'monster': results[0], 'slash': results[1], 'claw': results[2]});
   }
 
-  /// 실제 배틀 화면을 가짜 기록으로 열기 (서버 요청 없음). 내 공격·몬스터 공격 모두 고른 이펙트
+  /// 실제 배틀 화면을 서버 없이 열기. 내 공격·몬스터 공격 모두 고른 이펙트
   void _openMockBattle() {
-    final name = _find(_config!.monsters, _monster)?.name ?? '몬스터';
-    TurnLog log(int turn, bool player, int dmg, int php, int mhp, {bool x2 = false}) => TurnLog(
-        turn: turn,
-        actor: player ? 'PLAYER' : 'MONSTER',
-        damage: dmg,
-        isDoubleAttack: x2,
-        playerHpAfter: php,
-        monsterHpAfter: mhp);
+    final demo = BattleDemo(
+      monsterName: _find(_config!.monsters, _monster)?.name ?? '몬스터',
+      monsterImageKey: _monster,
+      monsterAttackEffect: _claw,
+      playerAttackEffect: _slash,
+    );
     Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => BattleScreen(
-        isPreview: true,
-        battleResult: BattleStartResult(
-          battleId: -1,
-          result: 'WIN',
-          monsterName: name,
-          monsterLevel: 1,
-          monsterHp: 100,
-          monsterAtk: 12,
-          monsterDef: 3,
-          monsterImageKey: _monster,
-          monsterAttackEffect: _claw, // 고른 몬스터 공격 이펙트로
-          playerAttackEffect: _slash, // 고른 내 공격 이펙트로
-          playerMaxHp: 80,
-          playerAtk: 32,
-          playerDef: 5,
-          logs: [
-            log(1, true, 32, 80, 68),
-            log(1, false, 12, 68, 68),
-            log(2, true, 32, 68, 36, x2: true),
-            log(2, false, 12, 56, 36),
-            log(3, true, 36, 56, 0),
-          ],
-        ),
-      ),
+      builder: (_) => BattleScreen(battle: demo.start(), previewPick: demo.pick),
     ));
   }
 
