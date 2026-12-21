@@ -177,6 +177,39 @@ class AdventureProvider extends ChangeNotifier {
     }
   }
 
+  // 전직 창에 보여 줄 것 — 실패하면 null, 사유는 error
+  Future<EvolutionInfo?> getEvolutions(int statId) async {
+    try {
+      return await _repository.getEvolutions(statId);
+    } catch (e) {
+      error = serverErrorMessage(e);
+      return null;
+    }
+  }
+
+  // 전직 — 성공하면 새 캐릭터
+  Future<CharacterStatModel?> evolve(int statId, int characterId) async {
+    try {
+      final result = await _repository.evolve(statId, characterId);
+      await loadStages();
+      return result;
+    } catch (e) {
+      error = serverErrorMessage(e);
+      return null;
+    }
+  }
+
+  // 흔한 재료를 조각으로 바꾸기
+  Future<bool> exchangePiece(int pieceId, int count) async {
+    try {
+      await _repository.exchangePiece(pieceId, count);
+      return true;
+    } catch (e) {
+      error = serverErrorMessage(e);
+      return false;
+    }
+  }
+
   // 슬롯 확장
   Future<SlotExpandModel?> expandSlot() async {
     try {

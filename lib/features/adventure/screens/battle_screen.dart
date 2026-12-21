@@ -12,6 +12,7 @@ import '../../../data/models/adventure_model.dart';
 import '../../../data/models/battle_model.dart';
 import '../../../core/widgets/n2.dart';
 import '../../currency/provider/currency_provider.dart';
+import '../../quest/provider/quest_provider.dart';
 
 /// 배틀 화면 (3×3 맵 · 룰렛 카드)
 /// 서버가 룰렛까지 계산해 준 장면(events)을 보여 주고, 고른 카드를 보내 다음 장면을 받음
@@ -429,6 +430,7 @@ class _BattleScreenState extends State<BattleScreen> with TickerProviderStateMix
       return;
     }
     context.read<CurrencyProvider>().load();
+    context.read<QuestProvider>().refreshAllBadges(); // '1-1 깨기' 같은 퀘스트가 끝났으면 빨간 점
 
     // 1. 결과 다이얼로그
     await _showResultDialog(result);
@@ -479,6 +481,8 @@ class _BattleScreenState extends State<BattleScreen> with TickerProviderStateMix
                   style: const TextStyle(color: Colors.grey)),
             if (result.materialGained > 0)
               _rewardRow('🌿 흔한 재료', '+${result.materialGained}'),
+            if (result.pieceGained != null)
+              _rewardRow('💎 조각', '${result.pieceGained} +1', highlight: true),
             if (result.openedStage != null)
               _rewardRow('🔓 새 스테이지', '${result.openedStage} 열림!', highlight: true),
             const SizedBox(height: 12),
@@ -772,8 +776,8 @@ class _BattleScreenState extends State<BattleScreen> with TickerProviderStateMix
   @override
   Widget build(BuildContext context) {
     final activeChar = context.watch<AdventureProvider>().activeCharacter;
-    final isHoly = _isPreview || activeChar?.imageKey == 'char_holy';
-    final charEmoji = switch (activeChar?.imageKey) {
+    final isHoly = _isPreview || (activeChar?.imageKey ?? '').startsWith('char_holy');
+    final charEmoji = switch (activeChar?.imageKey?.replaceFirst(RegExp(r'_evo\d+$'), '')) {
       'char_dragon' => '🐉',
       'char_knight' => '⚔️',
       _ => '🐻',

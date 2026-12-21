@@ -329,7 +329,7 @@ class _QuestItem extends StatelessWidget {
                 if (result != null && context.mounted) {
                   context.read<CurrencyProvider>().load();
                   ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                    content: Text('🪙 골드 ${result.rewardGold}개 획득!'),
+                    content: Text('🎁 ${result.rewards.join(' · ')} 받았어요!'),
                     backgroundColor: const Color(0xFF4CAF50),
                     behavior: SnackBarBehavior.floating,
                     shape: RoundedRectangleBorder(
@@ -355,7 +355,8 @@ class _QuestItem extends StatelessWidget {
           else if (quest.isClaimed)
             Icon(Icons.check, color: Colors.white.withOpacity(0.2), size: 20)
           else
-            Text('🪙${quest.rewardGold}',
+            Text(quest.rewards.join('\n'),
+                textAlign: TextAlign.right,
                 style: TextStyle(
                     color: Colors.white.withOpacity(0.3), fontSize: 11)),
         ],

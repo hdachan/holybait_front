@@ -8,6 +8,9 @@ class QuestModel {
   final String status; // in_progress / completed / claimed
   final int rewardGold;
   final int rewardExp;
+  final int rewardShoeCoin;
+  final String? rewardItemName;
+  final int rewardItemCount;
 
   QuestModel({
     required this.questId,
@@ -19,7 +22,13 @@ class QuestModel {
     required this.status,
     required this.rewardGold,
     required this.rewardExp,
+    this.rewardShoeCoin = 0,
+    this.rewardItemName,
+    this.rewardItemCount = 0,
   });
+
+  List<String> get rewards =>
+      rewardTexts(rewardGold, rewardShoeCoin, rewardItemName, rewardItemCount);
 
   bool get isCompleted => status == 'completed';
   bool get isClaimed => status == 'claimed';
@@ -37,18 +46,43 @@ class QuestModel {
     status: json['status'] ?? 'in_progress',
     rewardGold: json['rewardGold'] ?? 0,
     rewardExp: json['rewardExp'] ?? 0,
+    rewardShoeCoin: json['rewardShoeCoin'] ?? 0,
+    rewardItemName: json['rewardItemName'],
+    rewardItemCount: json['rewardItemCount'] ?? 0,
   );
 }
+
+// 보상 글자 (예: 골드 50, 신발코인 20, 홀리 조각 1)
+List<String> rewardTexts(int gold, int shoeCoin, String? item, int itemCount) => [
+      if (gold > 0) '골드 $gold',
+      if (shoeCoin > 0) '신발코인 $shoeCoin',
+      if (item != null && itemCount > 0) '$item $itemCount',
+    ];
 
 class QuestClaimResult {
   final int rewardGold;
   final int remainingGold;
+  final int rewardShoeCoin;
+  final String? rewardItemName;
+  final int rewardItemCount;
 
-  QuestClaimResult({required this.rewardGold, required this.remainingGold});
+  QuestClaimResult({
+    required this.rewardGold,
+    required this.remainingGold,
+    this.rewardShoeCoin = 0,
+    this.rewardItemName,
+    this.rewardItemCount = 0,
+  });
+
+  List<String> get rewards =>
+      rewardTexts(rewardGold, rewardShoeCoin, rewardItemName, rewardItemCount);
 
   factory QuestClaimResult.fromJson(Map<String, dynamic> json) =>
       QuestClaimResult(
         rewardGold: json['rewardGold'] ?? 0,
         remainingGold: json['remainingGold'] ?? 0,
+        rewardShoeCoin: json['rewardShoeCoin'] ?? 0,
+        rewardItemName: json['rewardItemName'],
+        rewardItemCount: json['rewardItemCount'] ?? 0,
       );
 }

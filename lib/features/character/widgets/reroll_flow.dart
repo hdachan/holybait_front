@@ -4,7 +4,7 @@ import 'package:provider/provider.dart';
 import '../../../core/widgets/n2.dart';
 import '../../../data/models/adventure_model.dart';
 import '../../adventure/provider/adventure_provider.dart';
-import '../screens/character_screen.dart' show characterImagePath;
+import '../screens/character_screen.dart' show CharacterImage;
 
 /// 다시 돌릴 능력치. gains 의 몇 번째 칸인지 = index + 1
 enum RerollStat {
@@ -21,17 +21,18 @@ enum RerollStat {
 /// 다시 돌리기: 같은 캐릭터 고르기 → 확인 → 결과
 Future<void> startReroll(BuildContext context, CharacterStatModel target, RerollStat stat) async {
   final provider = context.read<AdventureProvider>();
-  // 넣을 수 있는 것: 같은 캐릭터, 자기 자신·착용 중 제외. 덜 키운 것부터
+  // 넣을 수 있는 것: 같은 기본 캐릭터 (전직 홀리에는 홀리를 넣음), 자기 자신·착용 중 제외. 덜 키운 것부터
   final materials = provider.myCharacters
       .where((c) =>
-          c.characterId == target.characterId && c.statId != target.statId && !c.isActive)
+          c.characterId == (target.baseCharacterId ?? target.characterId) &&
+          c.statId != target.statId && !c.isActive)
       .toList()
     ..sort((a, b) => a.level != b.level ? a.level - b.level : a.exp - b.exp);
   final low = target.gains.map((g) => g[stat.index + 1]).reduce((a, b) => a < b ? a : b);
 
   if (materials.isEmpty) {
     await _message(context, '같은 캐릭터가 1마리 더 필요해요',
-        '${target.characterName} 1마리를 더 넣으면\n제일 낮게 오른 ${stat.label} 숫자(+$low)를\n더 높은 숫자로 다시 돌려요.\n\n상점에서 모집하거나 배틀에서 얻을 수 있어요.\n(착용 중인 캐릭터는 넣을 수 없어요)');
+        '${target.characterName.replaceFirst('전직 ', '')} 1마리를 더 넣으면\n제일 낮게 오른 ${stat.label} 숫자(+$low)를\n더 높은 숫자로 다시 돌려요.\n\n상점에서 모집하거나 배틀에서 얻을 수 있어요.\n(착용 중인 캐릭터는 넣을 수 없어요)');
     return;
   }
 
@@ -61,10 +62,8 @@ Future<void> startReroll(BuildContext context, CharacterStatModel target, Reroll
                   padding: const EdgeInsets.all(10),
                   decoration: N2.box(radius: 14),
                   child: Row(children: [
-                    Image.asset(characterImagePath(m.imageKey),
-                        width: 40,
-                        height: 44,
-                        errorBuilder: (_, __, ___) => const SizedBox(width: 40)),
+                    CharacterImage(
+                        imageKey: m.imageKey, name: m.characterName, width: 40, height: 44),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Column(

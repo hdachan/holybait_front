@@ -17,6 +17,11 @@ class AdventureRepository {
   Future<SlotExpandModel> expandSlot() => _remote.expandSlot();
   Future<RerollResult> reroll(int statId, int materialId, String stat) =>
       _remote.reroll(statId, materialId, stat);
+  Future<EvolutionInfo> getEvolutions(int statId) => _remote.getEvolutions(statId);
+  Future<CharacterStatModel> evolve(int statId, int characterId) =>
+      _remote.evolve(statId, characterId);
+  Future<void> exchangePiece(int pieceId, int count) =>
+      _remote.exchangePiece(pieceId, count);
   Future<BattleModel?> getPendingBattle() =>
       _remote.getPendingBattle();
   Future<void> abandonBattle(int battleId) =>

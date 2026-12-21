@@ -41,13 +41,30 @@ class AdventureRemoteDataSource {
     return res.data as int;
   }
 
-  // 슬롯 확장 구매
+  Future<EvolutionInfo> getEvolutions(int statId) async {
+    final res = await _dio.get('/adventures/character/$statId/evolutions');
+    return EvolutionInfo.fromJson(res.data);
+  }
+
+  Future<CharacterStatModel> evolve(int statId, int characterId) async {
+    final res = await _dio.post('/adventures/character/$statId/evolve',
+        queryParameters: {'characterId': characterId});
+    return CharacterStatModel.fromJson(res.data);
+  }
+
+  // 흔한 재료 → 조각
+  Future<void> exchangePiece(int pieceId, int count) async {
+    await _dio.post('/items/$pieceId/exchange', queryParameters: {'count': count});
+  }
+
+  // 다시 돌리기
   Future<RerollResult> reroll(int statId, int materialId, String stat) async {
     final res = await _dio.post('/adventures/character/$statId/reroll',
         queryParameters: {'materialId': materialId, 'stat': stat});
     return RerollResult.fromJson(res.data);
   }
 
+  // 슬롯 확장 구매
   Future<SlotExpandModel> expandSlot() async {
     final res = await _dio.post('/adventures/slots/expand');
     return SlotExpandModel.fromJson(res.data);

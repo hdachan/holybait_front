@@ -10,6 +10,7 @@ import '../../quest/screens/quest_sheet.dart';
 import '../../quest/provider/quest_provider.dart';
 import '../../../core/widgets/press_bounce.dart';
 import '../../../core/widgets/n2.dart';
+import '../widgets/evolve_sheet.dart';
 import '../widgets/stat_detail_sheet.dart';
 
 /// 캐릭터 (2026-12-06 시안 N2)
@@ -32,8 +33,44 @@ String characterImagePath(String? key) {
     case 'char_dragon':
       return 'assets/images/characters/dragon/frame_01-removebg-preview.png';
     default:
-      return 'assets/images/characters/bear/sprite_01-removebg-preview.png';
+      return 'assets/images/characters/$key.png'; // 그림이 아직 없으면 화면에서 이름 박스로 보임
   }
+}
+
+/// 캐릭터 그림. 파일이 없으면 이름을 적은 네모 박스 (임시)
+class CharacterImage extends StatelessWidget {
+  final String? imageKey;
+  final String name;
+  final double? width;
+  final double? height;
+  const CharacterImage(
+      {super.key, required this.imageKey, required this.name, this.width, this.height});
+
+  @override
+  Widget build(BuildContext context) => Image.asset(
+        characterImagePath(imageKey),
+        width: width,
+        height: height,
+        fit: BoxFit.contain,
+        errorBuilder: (_, __, ___) => Container(
+          width: width ?? (height == null ? null : height! * 0.75),
+          height: height,
+          alignment: Alignment.center,
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF3E6D3),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: N2.line),
+          ),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(name.replaceAll(' ', '\n'),
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                    fontSize: 15, fontWeight: FontWeight.w800, color: N2.inkSub)),
+          ),
+        ),
+      );
 }
 
 class _CharacterScreenState extends State<CharacterScreen> {
@@ -176,15 +213,25 @@ class _CharacterScreenState extends State<CharacterScreen> {
                                           Flexible(
                                             child: _TapCharacter(
                                               key: ValueKey(currentStat.statId),
-                                              image: characterImagePath(
-                                                  currentStat.imageKey),
+                                              stat: currentStat,
                                             ),
                                           ),
                                           const SizedBox(height: 12),
-                                          _EquipButton(
-                                            stat: currentStat,
-                                            onTap: () => _onSelectCharacter(
-                                                currentStat.statId),
+                                          Row(
+                                            mainAxisAlignment: MainAxisAlignment.center,
+                                            children: [
+                                              _EquipButton(
+                                                stat: currentStat,
+                                                onTap: () => _onSelectCharacter(
+                                                    currentStat.statId),
+                                              ),
+                                              if (!currentStat.isEvolved) ...[
+                                                const SizedBox(width: 10),
+                                                _EvolveButton(
+                                                    onTap: () => showEvolveSheet(
+                                                        context, currentStat)),
+                                              ],
+                                            ],
                                           ),
                                         ],
                                       ),
@@ -439,8 +486,8 @@ class _SideButton extends StatelessWidget {
 
 // ── 캐릭터: 누르면 통통 튀고 하트가 뜸 (시안 HTML 동작) ──
 class _TapCharacter extends StatefulWidget {
-  final String image;
-  const _TapCharacter({super.key, required this.image});
+  final CharacterStatModel stat;
+  const _TapCharacter({super.key, required this.stat});
 
   @override
   State<_TapCharacter> createState() => _TapCharacterState();
@@ -529,16 +576,10 @@ class _TapCharacterState extends State<_TapCharacter>
                       ),
                     );
                   },
-                  child: Image.asset(
-                    widget.image,
+                  child: CharacterImage(
+                    imageKey: widget.stat.imageKey,
+                    name: widget.stat.characterName,
                     height: h,
-                    fit: BoxFit.contain,
-                    errorBuilder: (_, __, ___) => SizedBox(
-                      height: h,
-                      child: const Center(
-                        child: Text('준비 중', style: TextStyle(color: N2.inkSub)),
-                      ),
-                    ),
                   ),
                 ),
               ),
@@ -607,6 +648,28 @@ class _EquipButton extends StatelessWidget {
       child: GestureDetector(onTap: onTap, child: button),
     );
   }
+}
+
+// ── 전직 (주황 버튼). 전직한 캐릭터에는 안 보임 ──
+class _EvolveButton extends StatelessWidget {
+  final VoidCallback onTap;
+  const _EvolveButton({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => PressBounce(
+        style: PressStyles.wood,
+        child: GestureDetector(
+          onTap: onTap,
+          child: Container(
+            height: 46,
+            padding: const EdgeInsets.symmetric(horizontal: 18),
+            alignment: Alignment.center,
+            decoration: N2.box(gradient: N2.orangeGradient, radius: 14),
+            child: const Text('전직',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: N2.ink)),
+          ),
+        ),
+      );
 }
 
 // ── 능력치: 햇빛에 바랜 천 띠 ──
@@ -833,18 +896,8 @@ class _Slots extends StatelessWidget {
                             : N2.box(radius: 12),
                         child: FractionallySizedBox(
                           heightFactor: 0.9,
-                          child: Image.asset(
-                            characterImagePath(ch.imageKey),
-                            fit: BoxFit.contain,
-                            errorBuilder: (_, __, ___) => Center(
-                              child: Text(ch.characterName,
-                                  textAlign: TextAlign.center,
-                                  style: const TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w800,
-                                      color: N2.inkSub)),
-                            ),
-                          ),
+                          child: CharacterImage(
+                              imageKey: ch.imageKey, name: ch.characterName),
                         ),
                       ),
                       // 착용 중 표시

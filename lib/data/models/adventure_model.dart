@@ -45,6 +45,8 @@ class CharacterStatModel {
   final int? maxLevel;
   /// 레벨업마다 오른 양 [레벨, 공격, 방어, 체력] (다시 돌리기). 예전 규칙으로 오른 레벨은 없음
   final List<List<int>> gains;
+  /// 전직한 캐릭터면 전직 전 캐릭터 번호, 아니면 null
+  final int? baseCharacterId;
 
   CharacterStatModel({
     required this.statId, required this.characterId,
@@ -56,7 +58,10 @@ class CharacterStatModel {
     this.doubleAttackChance,
     this.baseAtk, this.baseDef, this.baseHp, this.growth, this.maxLevel,
     this.gains = const [],
+    this.baseCharacterId,
   });
+
+  bool get isEvolved => baseCharacterId != null;
 
   CharacterStatModel withActive(bool active) => CharacterStatModel(
         statId: statId, characterId: characterId,
@@ -66,6 +71,7 @@ class CharacterStatModel {
         doubleAttackChance: doubleAttackChance,
         baseAtk: baseAtk, baseDef: baseDef, baseHp: baseHp,
         growth: growth, maxLevel: maxLevel, gains: gains,
+        baseCharacterId: baseCharacterId,
       );
 
   double get expProgress => (exp / requiredExp).clamp(0.0, 1.0);
@@ -96,6 +102,63 @@ class CharacterStatModel {
         gains: ((json['gains'] as List?) ?? const [])
             .map((e) => (e as List).map((n) => n as int).toList())
             .toList(),
+        baseCharacterId: json['baseCharacterId'],
+      );
+}
+
+// 전직 창 (서버 GET /adventures/character/{statId}/evolutions)
+class EvolutionInfo {
+  final int minLevel;
+  final int cost; // 이번 전직에 필요한 조각
+  final bool firstDone; // 첫 전직을 했는지 (했으면 흔한 재료를 조각으로 바꿀 수 있음)
+  final int common; // 가진 흔한 재료
+  final int exchangeCost; // 흔한 재료 몇 개 = 조각 1개
+  final List<EvolutionOption> options;
+
+  const EvolutionInfo({
+    required this.minLevel, required this.cost, required this.firstDone,
+    required this.common, required this.exchangeCost, required this.options,
+  });
+
+  factory EvolutionInfo.fromJson(Map<String, dynamic> json) => EvolutionInfo(
+        minLevel: json['minLevel'],
+        cost: json['cost'],
+        firstDone: json['firstDone'] == true,
+        common: json['common'] ?? 0,
+        exchangeCost: json['exchangeCost'] ?? 10,
+        options: ((json['options'] as List?) ?? const [])
+            .map((e) => EvolutionOption.fromJson(e))
+            .toList(),
+      );
+}
+
+class EvolutionOption {
+  final int characterId;
+  final String name;
+  final String? description;
+  final String? imageKey;
+  final int skillDamage;
+  final int maxLevel;
+  final int pieceId;
+  final String pieceName;
+  final int pieceOwned;
+
+  const EvolutionOption({
+    required this.characterId, required this.name, this.description, this.imageKey,
+    required this.skillDamage, required this.maxLevel,
+    required this.pieceId, required this.pieceName, required this.pieceOwned,
+  });
+
+  factory EvolutionOption.fromJson(Map<String, dynamic> json) => EvolutionOption(
+        characterId: json['characterId'],
+        name: json['name'],
+        description: json['description'],
+        imageKey: json['imageKey'],
+        skillDamage: json['skillDamage'] ?? 45,
+        maxLevel: json['maxLevel'] ?? 20,
+        pieceId: json['pieceId'],
+        pieceName: json['pieceName'],
+        pieceOwned: json['pieceOwned'] ?? 0,
       );
 }
 
@@ -131,6 +194,7 @@ class BattleConfirmResult {
   final String? droppedCharacterImageKey;
   final int materialGained; // 흔한 재료 (졌을 때도 조금)
   final String? openedStage; // 새로 열린 스테이지 (예: 1-2)
+  final String? pieceGained; // 나온 조각 이름 (없으면 null)
 
   BattleConfirmResult({
     required this.result, required this.expGained, required this.goldGained,
@@ -142,6 +206,7 @@ class BattleConfirmResult {
     this.droppedCharacterImageKey,
     this.materialGained = 0,
     this.openedStage,
+    this.pieceGained,
   });
 
   bool get isWin => result == 'WIN';
@@ -161,6 +226,7 @@ class BattleConfirmResult {
         droppedCharacterImageKey: json['droppedCharacterImageKey'],
         materialGained: json['materialGained'] ?? 0,
         openedStage: json['openedStage'],
+        pieceGained: json['pieceGained'],
       );
 }
 
