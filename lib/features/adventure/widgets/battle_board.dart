@@ -108,20 +108,24 @@ class BattleMap extends StatelessWidget {
 
   Widget _rowLabel(int r) {
     final now = r == row;
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Text(battleRowName(r, battle.rows),
-            style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                color: now ? N2.ink : N2.inkSub)),
-        Text('⚔${battleRowDamage(battle, r)}',
-            style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w900,
-                color: now ? N2.red : N2.inkSub)),
-      ],
+    // 맵이 커서 칸이 작으면 글씨도 같이 작아짐
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(battleRowName(r, battle.rows),
+              style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: now ? N2.ink : N2.inkSub)),
+          Text('⚔${battleRowDamage(battle, r)}',
+              style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w900,
+                  color: now ? N2.red : N2.inkSub)),
+        ],
+      ),
     );
   }
 

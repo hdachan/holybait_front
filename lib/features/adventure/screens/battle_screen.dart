@@ -988,7 +988,8 @@ class _BattleScreenState extends State<BattleScreen> with TickerProviderStateMix
               : FittedBox(child: Text(emoji)),
         );
         return SizedBox(
-          height: (cell + BattleMap.gap) * _battle.rows,
+          // 옆으로 넓은 맵이면 칸이 작아져서, 오른쪽 카드가 들어갈 높이는 남김
+          height: math.max(150, (cell + BattleMap.gap) * _battle.rows),
           child: Row(
             children: [
               AnimatedBuilder(
