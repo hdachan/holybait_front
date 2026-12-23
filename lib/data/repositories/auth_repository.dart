@@ -41,6 +41,7 @@ class AuthRepository {
     final token = googleAuth.idToken ?? googleAuth.accessToken;
     if (token == null) throw Exception('토큰 없음');
 
+    _lastToken = token;
     final authResponse = await _remote.loginWithGoogle(token);
 
     await _local.saveTokens(
@@ -48,6 +49,21 @@ class AuthRepository {
       refreshToken: authResponse.refreshToken,
     );
 
+    return authResponse.needsConsent;
+  }
+
+  // 방금 로그인에 쓴 구글 토큰 (탈퇴 복구 때 다시 고르지 않고 그대로 씀)
+  String? _lastToken;
+
+  // 탈퇴 신청 30일 안인 계정 복구 + 로그인 → needsConsent 반환
+  Future<bool> restoreWithdrawal() async {
+    final token = _lastToken;
+    if (token == null) throw Exception('다시 로그인해 주세요.');
+    final authResponse = await _remote.loginWithGoogle(token, restore: true);
+    await _local.saveTokens(
+      accessToken:  authResponse.accessToken,
+      refreshToken: authResponse.refreshToken,
+    );
     return authResponse.needsConsent;
   }
 

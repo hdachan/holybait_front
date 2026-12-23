@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/analytics/analytics.dart';
 import 'package:provider/provider.dart';
 import '../home/screens/home_screen.dart';
 import '../character/screens/character_screen.dart';
@@ -56,12 +57,24 @@ class _MainScreenState extends State<MainScreen> {
         marketingAgreed: context.read<AuthProvider>().marketingAgreed);
   }
 
+  static const _tabNames = ['tab_home', 'tab_adventure', 'tab_character', 'tab_settings'];
+
+  // 하단 탭도 화면 하나로 셈 (이 화면이 맨 위에 있을 때만)
+  void _trackTab(String name) {
+    AnalyticsObserver.mainTabName = name;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (ModalRoute.of(context)?.isCurrent ?? false) Analytics.screen(name);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final main = context.watch<MainProvider>();
     // 집중모드 = 홈(집중모드 홈)만, 하단 바 없음
     final focus = context.watch<ViewModeProvider>().isFocus;
     final index = focus ? 0 : main.currentIndex;
+    _trackTab(focus ? 'focus_home' : _tabNames[index]);
     return Scaffold(
       backgroundColor: N2.bg,
       // 안 보이는 탭도 살아 있으므로, 지금 보는 탭만 애니메이션을 켬 (배터리 절약)

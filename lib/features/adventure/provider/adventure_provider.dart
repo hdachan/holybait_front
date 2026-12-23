@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/analytics/analytics.dart';
 import '../../../data/models/adventure_model.dart';
 import '../../../data/models/battle_model.dart';
 import '../../../data/repositories/adventure_repository.dart';
@@ -121,12 +122,16 @@ class AdventureProvider extends ChangeNotifier {
     }
   }
 
+  int? _battleStageId; // 통계용: 이 앱에서 시작한 배틀의 스테이지
+
   Future<BattleModel?> startBattle(int stageId) async {
     isLoading = true;
     error = null;
     notifyListeners();
     try {
       currentBattle = await _repository.startBattle(stageId);
+      Analytics.battleStart(stageId);
+      _battleStageId = stageId;
       return currentBattle;
     } catch (e) {
       // 서버 사유("신발코인이 부족합니다." 등). 없으면 화면의 기본 문구
@@ -154,6 +159,7 @@ class AdventureProvider extends ChangeNotifier {
     try {
       confirmResult =
       await _repository.confirmRewards(currentBattle!.battleId);
+      Analytics.battleEnd(confirmResult!.isWin, _battleStageId ?? 0); // 이어하기 배틀이면 0
       await loadStages();
       return confirmResult;
     } catch (e) {
@@ -191,6 +197,7 @@ class AdventureProvider extends ChangeNotifier {
   Future<CharacterStatModel?> evolve(int statId, int characterId) async {
     try {
       final result = await _repository.evolve(statId, characterId);
+      Analytics.evolve();
       await loadStages();
       return result;
     } catch (e) {

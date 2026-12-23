@@ -5,6 +5,7 @@ enum AuthErrorCode {
   refreshTokenReused('401_004'),
   userBanned('403_001'),
   userDeleted('403_002'),
+  withdrawPending('403_003'), // 탈퇴 신청 30일 안 → 복구할지 물어봄
   unknown('UNKNOWN');
 
   final String code;

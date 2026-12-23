@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import '../../../core/analytics/analytics.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../core/network/api_client.dart';
@@ -151,6 +152,7 @@ class ShopScreen extends StatelessWidget {
     try {
       final res = await ApiClient.dio.post('/shop/gacha');
       final data = res.data as Map<String, dynamic>;
+      Analytics.gacha();
 
       if (!context.mounted) return;
 

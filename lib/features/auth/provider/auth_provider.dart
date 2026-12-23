@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
+import '../../../core/analytics/analytics.dart';
 import '../../../data/repositories/auth_repository.dart';
 import '../../../data/models/user_model.dart';
 import '../../../core/error/app_exception.dart';
 import '../../../core/error/server_error.dart';
 import 'package:dio/dio.dart';
 
-enum AuthStatus { initial, loading, authenticated, unauthenticated, banned, deleted, error }
+enum AuthStatus { initial, loading, authenticated, unauthenticated, banned, deleted, withdrawPending, error }
 
 class AuthProvider extends ChangeNotifier {
   final _repository = AuthRepository();
@@ -55,6 +56,10 @@ class AuthProvider extends ChangeNotifier {
         _set(AuthStatus.deleted);
         return;
       }
+      if (code == AuthErrorCode.withdrawPending.code) {
+        _set(AuthStatus.withdrawPending);
+        return;
+      }
 
       if (e.type == DioExceptionType.connectionError ||
           e.type == DioExceptionType.unknown) {
@@ -94,6 +99,7 @@ class AuthProvider extends ChangeNotifier {
     try {
       await _repository.completeConsent(marketingAgreed: marketingAgreed);
       _needsConsent = false;
+      Analytics.signUp(); // 동의까지 끝낸 = 가입 완료
       _user = await _repository.getMe();
       notifyListeners();
       return true;
@@ -162,6 +168,19 @@ class AuthProvider extends ChangeNotifier {
     _user = null;
     _needsConsent = false;
     _set(AuthStatus.unauthenticated);
+  }
+
+  // 탈퇴 신청 30일 안인 계정 복구 → 성공하면 로그인 상태
+  Future<void> restoreWithdrawal() async {
+    _set(AuthStatus.loading);
+    try {
+      _needsConsent = await _repository.restoreWithdrawal();
+      _user = await _repository.getMe();
+      _set(AuthStatus.authenticated);
+    } catch (_) {
+      _errorMessage = '복구에 실패했습니다.\n다시 로그인해 주세요.';
+      _set(AuthStatus.error);
+    }
   }
 
   // 탈퇴 — 서버 처리에 성공했을 때만 true (실패하면 로그인 상태 유지)

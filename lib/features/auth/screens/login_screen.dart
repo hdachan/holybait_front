@@ -42,6 +42,8 @@ class _LoginScreenState extends State<LoginScreen> {
         _showSnackBar('계정이 정지되었습니다. 고객센터에 문의해주세요.');
       case AuthStatus.deleted:
         _showDeletedDialog();
+      case AuthStatus.withdrawPending:
+        _showRestoreDialog();
       case AuthStatus.error:
         _showSnackBar(auth.errorMessage ?? '로그인 실패. 다시 시도해주세요.');
       default:
@@ -56,6 +58,49 @@ class _LoginScreenState extends State<LoginScreen> {
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      ),
+    );
+  }
+
+  // 탈퇴 신청 30일 안: 복구할지 물어봄
+  void _showRestoreDialog() {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: const Color(0xFF1E1225),
+        title: const Text('탈퇴 신청한 계정이에요', style: TextStyle(color: Colors.white)),
+        content: const Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.restore, size: 48, color: Color(0xFFF4A259)),
+            SizedBox(height: 16),
+            Text('탈퇴 신청 후 30일이 지나지 않아\n아직 복구할 수 있어요.',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.white),
+                textAlign: TextAlign.center),
+            SizedBox(height: 8),
+            Text('복구하면 운동 기록, 캐릭터, 재화가\n그대로 돌아와요.',
+                style: TextStyle(color: Colors.grey, fontSize: 14),
+                textAlign: TextAlign.center),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('취소', style: TextStyle(color: Colors.grey)),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFF4A259),
+              foregroundColor: Colors.black,
+            ),
+            onPressed: () {
+              Navigator.pop(dialogContext);
+              _auth.restoreWithdrawal();
+            },
+            child: const Text('복구하기'),
+          ),
+        ],
       ),
     );
   }

@@ -9,10 +9,12 @@ import 'features/main/main_screen.dart';
 import 'features/routine/screens/routine_detail_screen.dart';
 import 'data/models/routine_model.dart';
 import 'main.dart' show navigatorKey;
+import 'core/analytics/analytics.dart';
 
 final GoRouter router = GoRouter(
   navigatorKey: navigatorKey,
   initialLocation: '/',
+  observers: [AnalyticsObserver()], // 화면 이동 통계
   routes: [
     GoRoute(path: '/',            builder: (_, __) => const SplashScreen()),
     GoRoute(path: '/onboarding',  builder: (_, __) => const OnboardingScreen()),

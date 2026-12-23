@@ -1,4 +1,5 @@
 import 'dart:convert';
+import '../../../core/analytics/analytics.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -347,6 +348,7 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
       }
     }
 
+    if (savedAny) Analytics.workoutSaved(widget.exercises.length, totalGranted);
     if (!mounted) return false;
     setState(() {
       _isSaving = false;

@@ -8,11 +8,13 @@ import '../models/user_model.dart';
 class AuthRemoteDataSource {
   final Dio _dio = ApiClient.dio;
 
-  Future<AuthResponse> loginWithGoogle(String idToken) async {
+  // restore: 탈퇴 신청 30일 안인 계정을 복구하고 로그인
+  Future<AuthResponse> loginWithGoogle(String idToken, {bool restore = false}) async {
     final res = await _dio.post(ApiConstants.login, data: {
       'provider':   'GOOGLE',
       'idToken':    idToken,
       'deviceInfo': deviceInfoLabel,
+      if (restore) 'restore': true,
     });
     return AuthResponse.fromJson(res.data);
   }

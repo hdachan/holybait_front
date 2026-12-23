@@ -778,6 +778,7 @@ class _BattleScreenState extends State<BattleScreen> with TickerProviderStateMix
     final activeChar = context.watch<AdventureProvider>().activeCharacter;
     final isHoly = _isPreview || (activeChar?.imageKey ?? '').startsWith('char_holy');
     final charEmoji = switch (activeChar?.imageKey?.replaceFirst(RegExp(r'_evo\d+$'), '')) {
+      'char_manly' => '👊',
       'char_dragon' => '🐉',
       'char_knight' => '⚔️',
       _ => '🐻',

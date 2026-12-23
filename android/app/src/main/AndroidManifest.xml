@@ -3,6 +3,11 @@
         android:label="holyhabit"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
+        <!-- 앱 사용 통계(Firebase Analytics): 광고 ID 안 씀, 맞춤 광고 신호 끔 (2026-12-22) -->
+        <!-- 기본은 통계 꺼짐: 출시 빌드(dart-define ANALYTICS=true)에서만 앱이 켬. 테스트 기록이 안 쌓이게 -->
+        <meta-data android:name="firebase_analytics_collection_enabled" android:value="false" />
+        <meta-data android:name="google_analytics_adid_collection_enabled" android:value="false" />
+        <meta-data android:name="google_analytics_default_allow_ad_personalization_signals" android:value="false" />
         <activity
             android:name=".MainActivity"
             android:exported="true"

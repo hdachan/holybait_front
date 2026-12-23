@@ -30,6 +30,7 @@ String characterImagePath(String? key) {
       return 'assets/images/n2/meerkat_idle.png';
     case 'char_knight':
       return 'assets/images/characters/knight/sprite_01-removebg-preview.png';
+    case 'char_manly': // 테토남 (예전 파이어 드래곤 그림)
     case 'char_dragon':
       return 'assets/images/characters/dragon/frame_01-removebg-preview.png';
     default:

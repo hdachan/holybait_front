@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/analytics/analytics.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -21,6 +22,7 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   bool _notificationEnabled = true;
+  bool _analyticsEnabled = true;
   String _appVersion = '';
 
   @override
@@ -32,7 +34,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Future<void> _loadNotificationEnabled() async {
     final enabled = await PushService.isEnabled();
-    if (mounted) setState(() => _notificationEnabled = enabled);
+    final stats = await Analytics.isEnabled();
+    if (mounted) {
+      setState(() {
+        _notificationEnabled = enabled;
+        _analyticsEnabled = stats;
+      });
+    }
   }
 
   Future<void> _loadAppVersion() async {
@@ -117,6 +125,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     await auth.updateMarketingConsent(v);
                     // 이벤트 알림은 마케팅 동의한 사람만 받음
                     PushService.syncTopics(marketingAgreed: auth.marketingAgreed);
+                  },
+                ),
+                _SwitchTile(
+                  icon: Icons.insights_outlined,
+                  label: '앱 사용 통계 보내기',
+                  value: _analyticsEnabled,
+                  onChanged: (v) {
+                    setState(() => _analyticsEnabled = v);
+                    Analytics.setEnabled(v);
                   },
                 ),
               ]),
@@ -360,7 +377,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         backgroundColor: N2.creamLight,
         title: const Text('회원 탈퇴',
             style: TextStyle(color: N2.ink, fontWeight: FontWeight.w700)),
-        content: const Text('탈퇴하면 운동 기록, 캐릭터, 재화 등 모든 데이터가 삭제되며 복구할 수 없습니다.\n정말 탈퇴하시겠습니까?',
+        content: const Text('탈퇴하면 30일 뒤 운동 기록, 캐릭터, 재화 등 모든 데이터가 삭제되며 그 뒤에는 복구할 수 없습니다.\n30일 안에 다시 로그인하면 복구할 수 있어요.\n\n정말 탈퇴하시겠습니까?',
             style: TextStyle(color: N2.inkSub)),
         actions: [
           TextButton(

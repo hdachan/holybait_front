@@ -13,6 +13,7 @@ import 'features/workout_result/streak_provider.dart';
 import 'features/holly/provider/holly_provider.dart';
 import 'router.dart';
 import 'core/push/push_service.dart';
+import 'core/analytics/analytics.dart';
 import 'core/update/app_update.dart';
 import 'features/tutorial/routine_tutorial.dart';
 
@@ -25,6 +26,7 @@ final GlobalKey<ScaffoldMessengerState> scaffoldMessengerKey = GlobalKey<Scaffol
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await PushService.init();
+  await Analytics.init(); // 앱 사용 통계 (Firebase 초기화 다음)
   // 이 앱 버전 읽기 (서버 요청 헤더·업데이트 확인용) + 앱으로 돌아올 때 업데이트 확인
   await AppUpdate.init();
   AppUpdate.startWatching(navigatorKey);
