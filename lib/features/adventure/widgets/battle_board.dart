@@ -8,6 +8,8 @@ import '../../../data/models/battle_model.dart';
 
 const _blue = Color(0xFF2F6FB0);
 const _fire = Color(0xFFE4572E);
+const _poison = Color(0xFF3E8E5A); // 독 장판
+const _poisonBg = Color(0xFFD5EDC8);
 
 /// 줄 이름 (3줄이 아닌 맵이면 가운데 줄들은 모두 '가운데')
 String battleRowName(int row, int rows) =>
@@ -31,6 +33,8 @@ class BattleMap extends StatelessWidget {
   final double boom; // 0 = 없음, 0~1 = 불길이 터지는 중
   final bool dodged; // 방금 피함 → 내 칸이 초록
   final double cell;
+  final List<BattleCell> zone; // 남아 있는 독 장판 (초록)
+  final bool dangerIsZone; // 예고된 칸이 독 장판 (불 대신 초록)
 
   const BattleMap({
     super.key,
@@ -44,6 +48,8 @@ class BattleMap extends StatelessWidget {
     required this.cell,
     this.boom = 0,
     this.dodged = false,
+    this.zone = const [],
+    this.dangerIsZone = false,
   });
 
   static const labelWidth = 38.0;
@@ -132,6 +138,8 @@ class BattleMap extends StatelessWidget {
   Widget _cell(int r, int c) {
     final me = r == row && c == col;
     final hot = danger.contains((r, c));
+    final poisonCell = zone.contains((r, c)) || (hot && dangerIsZone);
+    final fireHot = hot && !dangerIsZone;
     final safe = me && dodged;
     final numbers = [
       for (var i = 0; i < cards.length; i++)
@@ -144,8 +152,10 @@ class BattleMap extends StatelessWidget {
             decoration: BoxDecoration(
               color: safe
                   ? const Color(0xFFCFE8AF)
-                  : hot
+                  : fireHot
                       ? const Color(0xFFF9C9B6)
+                      : poisonCell
+                          ? _poisonBg
                       : me
                           ? N2.cream
                           : N2.creamLight,
@@ -153,24 +163,32 @@ class BattleMap extends StatelessWidget {
               border: Border.all(
                   color: safe
                       ? N2.green
-                      : hot
+                      : fireHot
                           ? _fire
-                          : N2.line,
-                  width: hot || safe || me ? 2 : 1),
+                          : poisonCell
+                              ? _poison
+                              : N2.line,
+                  width: hot || poisonCell || safe || me ? 2 : 1),
             ),
           ),
         ),
-        if (hot && !me)
+        if (poisonCell)
+          Positioned(
+            right: 2,
+            top: 2,
+            child: Icon(Icons.bubble_chart_rounded, size: cell * (me ? .34 : .5), color: _poison),
+          ),
+        if (fireHot && !me)
           Center(
             child: Icon(Icons.local_fire_department_rounded, size: cell * .55, color: _fire),
           ),
-        if (hot && me && !safe)
+        if (fireHot && me && !safe)
           Positioned(
             right: 1,
             top: 1,
             child: Icon(Icons.local_fire_department_rounded, size: cell * .34, color: _fire),
           ),
-        if (hot && boom > 0)
+        if (fireHot && boom > 0)
           Positioned.fill(
             child: Opacity(
               opacity: (1 - boom).clamp(0.0, 1.0),

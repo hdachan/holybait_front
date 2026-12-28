@@ -55,6 +55,10 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
   // 최근 기록을 세트 묶음으로 (세트 추가 때 같은 번호 세트를 채움, 사용자 요청 2026-12-08)
   late List<List<_SetGroup>> _recentGroups;
 
+  // 지난 기록 전체 (최근 → 예전, 오늘 제외). 최근 기록 카드를 옆으로 넘겨 봄 (사용자 결정 A 2026-12-26)
+  late List<List<_PastRecord>> _history;
+  late List<int> _historyPos; // 지금 보는 지난 기록 (0 = 가장 최근)
+
   late AnimationController _coinAnim;
   late Animation<double> _coinFade;
   late Animation<Offset> _coinSlide;
@@ -75,6 +79,8 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
     _allRecentSets = List.generate(widget.exercises.length, (_) => []);
     _recentGroups = List.generate(widget.exercises.length, (_) => []);
     _allRecentDates = List.generate(widget.exercises.length, (_) => null);
+    _history = List.generate(widget.exercises.length, (_) => []);
+    _historyPos = List.filled(widget.exercises.length, 0);
 
     _coinAnim = AnimationController(
         vsync: this, duration: const Duration(milliseconds: 1200));
@@ -149,6 +155,10 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
             style: TextStyle(color: N2.inkSub)),
         actions: [
           TextButton(
+            onPressed: () => Navigator.pop(ctx), // 그대로 계속 작성
+            child: const Text('계속 쓰기', style: TextStyle(color: N2.inkSub)),
+          ),
+          TextButton(
             onPressed: () => Navigator.pop(ctx, 'discard'),
             child:
                 const Text('저장 안 함', style: TextStyle(color: N2.inkSub)),
@@ -203,12 +213,84 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
             _allRecentDates[index] = response.loggedDate;
           }
         });
+        _loadHistory(index, response.isToday ? response.loggedDate : null);
       }
     } catch (e) {
       if (mounted) {
         setState(() => _allSets[index] = [_SetGroup(setNumber: 1)]);
       }
     }
+  }
+
+  // 그 운동의 날짜별 기록 (GET /workouts/exercises/{id}/history). 실패하면 넘겨보기 없이 그대로
+  Future<void> _loadHistory(int index, String? todayDate) async {
+    try {
+      final list =
+          await _repository.getExerciseDetail(widget.exercises[index].exerciseId);
+      if (!mounted) return;
+      final past = [
+        for (final d in list)
+          if (d.loggedDate != todayDate)
+            _PastRecord(d.loggedDate, [
+              for (final x in d.sets)
+                WorkoutSetModel(
+                    setNumber: x.setNumber,
+                    weightKg: x.weightKg,
+                    reps: x.reps,
+                    isDropset: x.isDropset),
+            ]),
+      ];
+      setState(() {
+        _history[index] = past;
+        _historyPos[index] = 0;
+      });
+    } catch (_) {}
+  }
+
+  // 지난 기록을 넘기면 카드에 그 기록만 보여 줌 (입력칸은 그대로, + 세트 추가를 누르면 이 기록으로 채움)
+  void _showHistory(int index, int pos) {
+    final h = _history[index];
+    if (pos < 0 || pos >= h.length || pos == _historyPos[index]) return;
+    setState(() {
+      _historyPos[index] = pos;
+      final rec = h[pos];
+      _allRecentSets[index] = rec.sets;
+      _allRecentDates[index] = rec.date;
+      _recentGroups[index] = _buildGroupsFromSets(rec.sets, emptyOk: true);
+    });
+  }
+
+  // 카드를 옆으로 밀기: 오른쪽으로 밀면 더 예전, 왼쪽으로 밀면 더 최근
+  Widget _historySwipe(int index, Widget child) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onHorizontalDragEnd: (d) {
+          final v = d.primaryVelocity ?? 0;
+          if (v > 200) _showHistory(index, _historyPos[index] + 1);
+          if (v < -200) _showHistory(index, _historyPos[index] - 1);
+        },
+        child: child,
+      );
+
+  // ‹ 1 / 5 › (‹ = 더 예전, › = 더 최근). 지난 기록이 2개 이상일 때만
+  List<Widget> _historyNav(int index, Color color) {
+    final n = _history[index].length;
+    if (n < 2) return const [];
+    final pos = _historyPos[index];
+    Widget arrow(IconData icon, int to, bool enabled) => InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: enabled ? () => _showHistory(index, to) : null,
+          child: Padding(
+            padding: const EdgeInsets.all(4),
+            child: Icon(icon,
+                size: 22, color: enabled ? color : color.withValues(alpha: 0.25)),
+          ),
+        );
+    return [
+      arrow(Icons.chevron_left, pos + 1, pos < n - 1),
+      Text('${pos + 1} / $n',
+          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: color)),
+      arrow(Icons.chevron_right, pos - 1, pos > 0),
+    ];
   }
 
   // 드롭세트를 숨겼는지 (홀리 기억 탭). 따라하기 중에는 눌러 봐야 하므로 잠깐 보여 줌
@@ -258,8 +340,6 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
   }
 
   void _addSet(int index) {
-    // 손대지 않은 상태에서 자동으로 채운 세트는 '직접 바꾼 것'으로 치지 않음
-    final wasUntouched = _signature() == _openedSignature;
     setState(() {
       final groups = _allSets[index];
       final group = _SetGroup(setNumber: groups.length + 1);
@@ -273,7 +353,6 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
         group.main.repsController.text = groups.last.main.repsController.text;
       }
       groups.add(group);
-      if (wasUntouched) _openedSignature = _signature();
     });
   }
 
@@ -677,7 +756,7 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
           ),
         ),
         const SizedBox(height: 12),
-        Container(
+        _historySwipe(index, Container(
           padding: const EdgeInsets.fromLTRB(20, 18, 20, 8),
           decoration: F.cardBox(),
           child: Column(
@@ -688,6 +767,7 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
                 const Spacer(),
                 if (recentDate != null && recent.isNotEmpty)
                   Text(recentDate, style: F.t(14, color: F.sub)),
+                ..._historyNav(index, F.sub),
               ]),
               const SizedBox(height: 12),
               const Divider(height: 1, color: F.line),
@@ -719,7 +799,7 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
                   ),
             ],
           ),
-        ),
+        )),
       ],
     );
   }
@@ -903,8 +983,8 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
         ),
         const SizedBox(height: 20),
 
-        // 최근 기록
-        Container(
+        // 최근 기록 (옆으로 넘겨 지난 기록 보기)
+        _historySwipe(index, Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             color: N2.chip,
@@ -923,6 +1003,8 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
                       style: const TextStyle(
                           fontSize: 13, fontWeight: FontWeight.w500, color: N2.inkSub)),
                 ],
+                const Spacer(),
+                ..._historyNav(index, N2.inkSub),
               ]),
               const SizedBox(height: 4),
               if (recent.isEmpty)
@@ -958,7 +1040,7 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
                 }),
             ],
           ),
-        ),
+        )),
         const SizedBox(height: 40),
       ],
     );
@@ -1385,4 +1467,11 @@ class _Num extends StatelessWidget {
       ),
     );
   }
+}
+
+// 지난 기록 하나 (날짜 + 세트)
+class _PastRecord {
+  final String date;
+  final List<WorkoutSetModel> sets;
+  const _PastRecord(this.date, this.sets);
 }

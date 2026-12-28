@@ -28,11 +28,12 @@ String characterImagePath(String? key) {
   switch (key) {
     case 'char_holy':
       return 'assets/images/n2/meerkat_idle.png';
-    case 'char_knight':
-      return 'assets/images/characters/knight/sprite_01-removebg-preview.png';
-    case 'char_manly': // 테토남 (예전 파이어 드래곤 그림)
-    case 'char_dragon':
-      return 'assets/images/characters/dragon/frame_01-removebg-preview.png';
+    case 'char_smart': // 나본
+      return 'assets/images/characters/smart/smart.webp';
+    case 'char_builder': // 차바르
+      return 'assets/images/characters/builder/builder.webp';
+    case 'char_manly': // 기보르 (전 테토남)
+      return 'assets/images/characters/manly/manly.webp';
     default:
       return 'assets/images/characters/$key.png'; // 그림이 아직 없으면 화면에서 이름 박스로 보임
   }
@@ -566,7 +567,7 @@ class _TapCharacterState extends State<_TapCharacter>
                     final t = _boing.value;
                     final squash = _squash.transform(t);
                     final jump = _jump.transform(t);
-                    final breathe = 1 + 0.015 * _breath.value;
+                    final breathe = 1 + 0.025 * _breath.value;
                     return Transform.translate(
                       offset: Offset(0, jump),
                       child: Transform.scale(

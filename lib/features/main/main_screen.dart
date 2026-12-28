@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../core/analytics/analytics.dart';
 import 'package:provider/provider.dart';
 import '../home/screens/home_screen.dart';
@@ -57,7 +58,38 @@ class _MainScreenState extends State<MainScreen> {
         marketingAgreed: context.read<AuthProvider>().marketingAgreed);
   }
 
-  static const _tabNames = ['tab_home', 'tab_adventure', 'tab_character', 'tab_settings'];
+  // 뒤로가기 (사용자 결정 2026-12-26, B안): 다른 탭이면 홈 탭으로,
+  // 홈 탭이면 "한 번 더 누르면 종료돼요" → 2초 안에 또 누르면 앱 종료
+  DateTime? _lastBack;
+
+  void _onBack() {
+    final main = context.read<MainProvider>();
+    final focus = context.read<ViewModeProvider>().isFocus;
+    if (!focus && main.currentIndex != 0) {
+      main.setIndex(0);
+      return;
+    }
+    final now = DateTime.now();
+    if (_lastBack != null &&
+        now.difference(_lastBack!) < const Duration(seconds: 2)) {
+      SystemNavigator.pop();
+      return;
+    }
+    _lastBack = now;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(const SnackBar(
+        content: Text('뒤로 버튼을 한 번 더 누르면 종료돼요'),
+        duration: Duration(seconds: 2),
+      ));
+  }
+
+  static const _tabNames = [
+    'tab_home',
+    'tab_adventure',
+    'tab_character',
+    'tab_settings'
+  ];
 
   // 하단 탭도 화면 하나로 셈 (이 화면이 맨 위에 있을 때만)
   void _trackTab(String name) {
@@ -75,25 +107,31 @@ class _MainScreenState extends State<MainScreen> {
     final focus = context.watch<ViewModeProvider>().isFocus;
     final index = focus ? 0 : main.currentIndex;
     _trackTab(focus ? 'focus_home' : _tabNames[index]);
-    return Scaffold(
-      backgroundColor: N2.bg,
-      // 안 보이는 탭도 살아 있으므로, 지금 보는 탭만 애니메이션을 켬 (배터리 절약)
-      body: Stack(
-        children: [
-          IndexedStack(
-            index: index,
-            children: [
-              for (var i = 0; i < _screens.length; i++)
-                TickerMode(enabled: i == index, child: _screens[i]),
-            ],
-          ),
-        ],
-      ),
-      bottomNavigationBar: focus
-          ? null
-          : _BottomBar(
-        currentIndex: main.currentIndex,
-        onTap: main.setIndex,
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _onBack();
+      },
+      child: Scaffold(
+        backgroundColor: N2.bg,
+        // 안 보이는 탭도 살아 있으므로, 지금 보는 탭만 애니메이션을 켬 (배터리 절약)
+        body: Stack(
+          children: [
+            IndexedStack(
+              index: index,
+              children: [
+                for (var i = 0; i < _screens.length; i++)
+                  TickerMode(enabled: i == index, child: _screens[i]),
+              ],
+            ),
+          ],
+        ),
+        bottomNavigationBar: focus
+            ? null
+            : _BottomBar(
+                currentIndex: main.currentIndex,
+                onTap: main.setIndex,
+              ),
       ),
     );
   }
@@ -111,9 +149,16 @@ class _BottomBar extends StatelessWidget {
 
   static const _items = [
     _BarItem(icon: 'assets/images/n2/nav_home.png', label: '홈', size: 44),
-    _BarItem(icon: 'assets/images/n2/nav_adventure_compass.png', label: '모험', size: 40),
-    _BarItem(icon: 'assets/images/n2/nav_character_face.png', label: '캐릭터', size: 46),
-    _BarItem(icon: 'assets/images/n2/nav_settings_gear.png', label: '설정', size: 42),
+    _BarItem(
+        icon: 'assets/images/n2/nav_adventure_compass.png',
+        label: '모험',
+        size: 40),
+    _BarItem(
+        icon: 'assets/images/n2/nav_character_face.png',
+        label: '캐릭터',
+        size: 46),
+    _BarItem(
+        icon: 'assets/images/n2/nav_settings_gear.png', label: '설정', size: 42),
   ];
 
   @override
@@ -188,7 +233,8 @@ class _Cell extends StatelessWidget {
         ),
         border: first
             ? null
-            : const Border(left: BorderSide(color: Color(0xFF4A3226), width: 1)),
+            : const Border(
+                left: BorderSide(color: Color(0xFF4A3226), width: 1)),
       ),
       child: Stack(
         clipBehavior: Clip.none,
@@ -235,7 +281,11 @@ class _Cell extends StatelessWidget {
                   shape: BoxShape.circle,
                   gradient: const RadialGradient(
                     center: Alignment(-0.3, -0.3),
-                    colors: [Color(0xFFFF8A8E), Color(0xFFE5484D), Color(0xFFB8283A)],
+                    colors: [
+                      Color(0xFFFF8A8E),
+                      Color(0xFFE5484D),
+                      Color(0xFFB8283A)
+                    ],
                     stops: [0, 0.55, 1],
                   ),
                   border: Border.all(color: const Color(0xFFFFF6E8), width: 2),
@@ -257,7 +307,8 @@ class _OutlinedLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = TextStyle(fontSize: fontSize, fontWeight: FontWeight.w700, height: 1.1);
+    final style =
+        TextStyle(fontSize: fontSize, fontWeight: FontWeight.w700, height: 1.1);
     return Stack(
       children: [
         Text(text,

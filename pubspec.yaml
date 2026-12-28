@@ -59,7 +59,6 @@ flutter_launcher_icons: # ✅ 추가 (최상위 레벨, flutter: 와 같은 들�
 flutter:
   assets:
     - assets/images/adventure/
-    - assets/images/characters/knight/
     - assets/images/monsters/
     # 새 몬스터 (frame-lab에서 내보냄)
     - assets/images/monsters/monster_pink_snake/
@@ -91,11 +90,11 @@ flutter:
     - assets/images/effects/slam/
     - assets/images/effects/poison/
     - assets/battle/
-    - assets/images/characters/dragon/
-    - assets/images/space/
+    - assets/images/characters/manly/
+    - assets/images/characters/smart/
+    - assets/images/characters/builder/
     - assets/images/ui/
     - assets/images/ui/select_ui.svg
-    - assets/images/space/planet1/
     - assets/images/onboarding/
     # 시안 N2 그림 (2026-12-06)
     - assets/images/n2/

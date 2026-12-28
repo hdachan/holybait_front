@@ -29,6 +29,10 @@ class BattleDemo {
   List<BattleCell> _danger = const [];
   List<BattleCard> _cards = const [];
   String _status = 'PICK';
+  // 새 효과 (독·가시갑옷·독 장판) — 모의라서 숫자는 고정
+  String? _effect;
+  int _poisonLeft = 0, _thornsLeft = 0, _zoneLeft = 0;
+  List<BattleCell> _zone = const [];
   final List<BattleEvent> _events = [];
 
   BattleModel start() {
@@ -51,7 +55,9 @@ class BattleDemo {
       case BattleCardType.heal:
         final v = (_maxHp - _hp).clamp(0, 30);
         _hp += v;
-        _add('HEAL', damage: v);
+        final cured = _poisonLeft > 0;
+        _poisonLeft = 0;
+        _add('HEAL', damage: v, cured: cured);
       case BattleCardType.attack:
         hits = 1;
       case BattleCardType.doubleAttack:
@@ -70,14 +76,19 @@ class BattleDemo {
       _action = null;
       _danger = const [];
       _cards = const [];
+      _effect = null;
       for (var i = 0; i < 2; i++) {
         _turn++;
+        _turnStart();
+        if (_status != 'PICK') return;
         _playerHit();
         if (_status != 'PICK') return;
         _hurt('MONSTER_HIT', _mAtk);
         if (_status != 'PICK') return;
       }
       _turn++;
+      _turnStart();
+      if (_status != 'PICK') return;
       _prepare();
       _events.add(BattleEvent(
           type: 'ROULETTE',
@@ -89,7 +100,10 @@ class BattleDemo {
           guard: _guard,
           action: _action,
           dangerCells: _danger,
-          cards: _cards));
+          cards: _cards,
+          effect: _effect,
+          effects: _effectsNow(),
+          zoneCells: _zone));
       if (!_cards.every((c) => c.isAttack)) return;
       _damageMonster(45);
       _add('HOLY_SKILL', damage: 45);
@@ -97,17 +111,18 @@ class BattleDemo {
     }
   }
 
-  // 순서: 십자 → 모서리 → 공격 3장 → 판 뒤집기 → 다시
+  // 순서: 십자 → 모서리 → 공격 3장 → 판 뒤집기 → 독 던지기 → 가시갑옷 → 독 장판 → 다시
   void _prepare() {
-    final n = _round++ % 4;
-    _action = const ['CROSS_PLAYER', 'CORNERS', 'CROSS_CENTER', 'FLIP'][n];
+    final n = _round++ % 7;
+    _action = const ['CROSS_PLAYER', 'CORNERS', 'CROSS_CENTER', 'FLIP', 'POISON', 'BUFF', 'ZONE'][n];
+    _effect = switch (n) { 4 || 6 => 'POISON', 5 => 'THORNS', _ => null };
     _danger = [
       for (var r = 0; r < 3; r++)
         for (var c = 0; c < 3; c++)
           if (switch (n) {
             0 => r == _row || c == _col,
             1 => r != 1 && c != 1,
-            2 => r == 1 || c == 1,
+            2 || 6 => r == 1 || c == 1,
             _ => false,
           })
             (r, c)
@@ -123,7 +138,10 @@ class BattleDemo {
       0 => [move(-1, -1), _shield, _a],
       1 => [move(-1, 0), _heal, move(0, 1)],
       2 => const [_a, _x2, _a],
-      _ => [_x2, _shield, _heal],
+      3 => [_x2, _shield, _heal],
+      4 => [_heal, _a, _shield],
+      5 => [_shield, _a, move(-1, 0)],
+      _ => [move(-1, -1), move(0, 1), _a],
     };
   }
 
@@ -131,7 +149,36 @@ class BattleDemo {
     final damage = _atk - (_mDef * _row / 2).round();
     _damageMonster(damage);
     _add('PLAYER_HIT', damage: damage);
+    if (_thornsLeft > 0 && _status == 'PICK') {
+      final back = (damage * .3).round().clamp(1, 999);
+      _hp = (_hp - back).clamp(0, _maxHp);
+      if (_hp == 0) _status = 'LOSE';
+      _add('THORNS', damage: back);
+    }
   }
+
+  // 턴 시작: 장판 위면 독, 독 데미지, 버프 줄이기
+  void _turnStart() {
+    if (_thornsLeft > 0) _thornsLeft--;
+    if (_zoneLeft > 0) {
+      if (_zone.contains((_row, _col))) {
+        _poisonLeft = 2;
+        _add('POISONED', damage: 3, effect: 'POISON');
+      }
+      if (--_zoneLeft == 0) _zone = const [];
+    }
+    if (_poisonLeft > 0) {
+      _poisonLeft--;
+      _hp = (_hp - 3).clamp(0, _maxHp);
+      if (_hp == 0) _status = 'LOSE';
+      _add('POISON_TICK', damage: 3);
+    }
+  }
+
+  List<BattleEffect> _effectsNow() => [
+        if (_poisonLeft > 0) BattleEffect('POISON', 3, _poisonLeft),
+        if (_thornsLeft > 0) BattleEffect('THORNS', 30, _thornsLeft),
+      ];
 
   void _damageMonster(int damage) {
     _mHp = (_mHp - damage).clamp(0, _mMaxHp);
@@ -142,6 +189,16 @@ class BattleDemo {
     if (_action == 'FLIP') {
       _row = 2;
       _add('FLIP');
+    } else if (_action == 'POISON') {
+      _poisonLeft = 2;
+      _add('POISONED', damage: 3, effect: 'POISON');
+    } else if (_action == 'BUFF') {
+      _thornsLeft = 3;
+      _add('BUFF', damage: 30, effect: 'THORNS');
+    } else if (_action == 'ZONE') {
+      _zone = _danger;
+      _zoneLeft = 3;
+      _add('ZONE');
     } else if (_danger.contains((_row, _col))) {
       _hurt('SKILL', _mSkill);
     } else {
@@ -157,7 +214,7 @@ class BattleDemo {
     _add(type, damage: damage, blocked: power - damage);
   }
 
-  void _add(String type, {int damage = 0, int blocked = 0, bool dodged = false}) =>
+  void _add(String type, {int damage = 0, int blocked = 0, bool dodged = false, String? effect, bool cured = false}) =>
       _events.add(BattleEvent(
           type: type,
           turn: _turn,
@@ -168,7 +225,11 @@ class BattleDemo {
           monsterHp: _mHp,
           row: _row,
           col: _col,
-          guard: _guard));
+          guard: _guard,
+          effect: effect,
+          cured: cured,
+          effects: _effectsNow(),
+          zoneCells: _zone));
 
   BattleModel _model() => BattleModel(
         battleId: -1,
@@ -194,6 +255,9 @@ class BattleDemo {
         action: _action,
         dangerCells: _danger,
         cards: _cards,
+        actionEffect: _effect,
+        effects: _effectsNow(),
+        zoneCells: _zone,
         events: List.of(_events),
       );
 }

@@ -29,6 +29,7 @@ class BattleScreen extends StatefulWidget {
 }
 
 enum _Phase { playing, spinning, picking, sending, failed, finished }
+const _poisonColor = Color(0xFF3E8E5A); // 독
 
 class _BattleScreenState extends State<BattleScreen> with TickerProviderStateMixin {
   // 내 공격 이펙트: 서버가 준 가방 착용 이펙트, 없거나 모르는 이름이면 불꽃 베기
@@ -46,6 +47,9 @@ class _BattleScreenState extends State<BattleScreen> with TickerProviderStateMix
   bool _guard = false;
   int _turn = 0;
   String? _action; // 예고된 스킬
+  String? _actionEffect; // 예고된 스킬의 효과 (독·버프)
+  List<BattleEffect> _effects = const []; // 걸려 있는 효과
+  List<BattleCell> _zone = const []; // 독 장판
   List<BattleCell> _danger = const [];
   List<BattleCard> _cards = const [];
   BattleCell _cardsFrom = (0, 0); // 카드가 나왔을 때 내 자리 (이동한 뒤에도 카드 글씨 유지)
@@ -114,6 +118,9 @@ class _BattleScreenState extends State<BattleScreen> with TickerProviderStateMix
     _guard = b.guard;
     _turn = b.turn;
     _action = b.action;
+    _actionEffect = b.actionEffect;
+    _effects = b.effects;
+    _zone = b.zoneCells;
     _danger = b.dangerCells;
     _cards = b.cards;
     _cardsFrom = (b.row, b.col);
@@ -193,14 +200,31 @@ class _BattleScreenState extends State<BattleScreen> with TickerProviderStateMix
         _applySnapshot(b);
         _picked = null;
         _phase = _Phase.picking;
-        _message = b.action == 'FLIP'
-            ? '판 뒤집기! 곧 뒷줄로 밀려나요.\n카드 한 장을 골라요'
-            : '스킬이 와요! 카드 한 장을 골라요';
+        _message = '${_skillComing(b.action, b.actionEffect)}\n카드 한 장을 골라요';
       });
     }
   }
 
+  /// 카드를 고를 때 위에 뜨는 말
+  String _skillComing(String? action, String? effect) => switch (action) {
+        'FLIP' => '판 뒤집기! 곧 뒷줄로 밀려나요.',
+        'BUFF' => '${_battle.monsterName}이(가) ${BattleEffect.label(effect)}을(를) 써요!',
+        'POISON' => '독 던지기! 피할 수 없어요. 회복 카드로 풀 수 있어요',
+        'ZONE' => '독 장판! 초록 칸에 서 있으면 독에 걸려요',
+        _ => effect == 'POISON' ? '스킬이 와요! 맞으면 독까지 걸려요' : '스킬이 와요!',
+      };
+
   Future<void> _playEvent(BattleEvent e) async {
+    await _playEventBody(e);
+    if (!mounted) return;
+    // 장면이 끝난 뒤 걸려 있는 효과·장판 (예전 서버는 비어 있음)
+    setState(() {
+      _effects = e.effects;
+      _zone = e.zoneCells;
+    });
+  }
+
+  Future<void> _playEventBody(BattleEvent e) async {
     final monster = _battle.monsterName;
     setState(() => _turn = e.turn);
     switch (e.type) {
@@ -249,7 +273,7 @@ class _BattleScreenState extends State<BattleScreen> with TickerProviderStateMix
         _showBigText('+${e.damage}', N2.green);
         setState(() {
           _playerHp = e.playerHp;
-          _message = '체력을 ${e.damage} 회복했어요';
+          _message = e.cured ? '체력을 ${e.damage} 회복하고 독도 풀렸어요!' : '체력을 ${e.damage} 회복했어요';
         });
         await _wait(900);
       case 'SKILL':
@@ -267,6 +291,48 @@ class _BattleScreenState extends State<BattleScreen> with TickerProviderStateMix
           _message = wasBack ? '이미 뒷줄이라 그대로예요!' : '뒷줄로 밀려났어요!';
         });
         await _wait(1000);
+      case 'POISON_TICK':
+        _hurt();
+        _showBigText('-${e.damage}', _poisonColor);
+        setState(() {
+          _playerHp = e.playerHp;
+          _message = '🟢 독 때문에 ${e.damage} 데미지';
+        });
+        await _wait(900);
+      case 'POISONED':
+        _showBigText('독!', _poisonColor);
+        setState(() {
+          _clearRoulette();
+          _message = '🟢 독에 걸렸어요! 매 턴 -${e.damage}\n회복 카드로 풀 수 있어요';
+        });
+        await _wait(1200);
+      case 'THORNS':
+        _hurt();
+        setState(() {
+          _playerHp = e.playerHp;
+          _message = '🌵 가시에 찔렸어요! ${e.damage} 데미지';
+        });
+        await _wait(800);
+      case 'BUFF':
+        final label = BattleEffect.label(e.effect);
+        _showBigText(label, N2.orange);
+        setState(() {
+          _clearRoulette();
+          _message = switch (e.effect) {
+            'THORNS' => '$monster이(가) 가시갑옷을 입었어요!\n때리면 ${e.damage}% 돌려받아요',
+            'ARMOR' => '$monster이(가) 단단해졌어요!\n내 공격 -${e.damage}',
+            'POWER' => '$monster의 공격력이 올랐어요!\n공격 +${e.damage}',
+            _ => '$monster이(가) $label!',
+          };
+        });
+        await _wait(1300);
+      case 'ZONE':
+        setState(() {
+          _clearRoulette();
+          _zone = e.zoneCells;
+          _message = '🟢 바닥에 독 장판이 깔렸어요!\n초록 칸에 서 있으면 독에 걸려요';
+        });
+        await _wait(1300);
     }
   }
 
@@ -334,6 +400,7 @@ class _BattleScreenState extends State<BattleScreen> with TickerProviderStateMix
 
   void _clearRoulette() {
     _action = null;
+    _actionEffect = null;
     _danger = const [];
     _cards = const [];
     _picked = null;
@@ -343,8 +410,15 @@ class _BattleScreenState extends State<BattleScreen> with TickerProviderStateMix
   Future<void> _roulette(BattleEvent e) async {
     setState(() {
       _action = e.action;
+      _actionEffect = e.effect;
       _danger = e.dangerCells;
-      _message = e.action == 'FLIP' ? '판 뒤집기를 준비해요!' : '스킬을 준비해요! 불 칸을 피하세요';
+      _message = switch (e.action) {
+        'FLIP' => '판 뒤집기를 준비해요!',
+        'BUFF' => '${_battle.monsterName}이(가) ${BattleEffect.label(e.effect)}을(를) 준비해요!',
+        'POISON' => '독 던지기를 준비해요! 피할 수 없어요',
+        'ZONE' => '독 장판을 준비해요! 초록 칸을 피하세요',
+        _ => e.effect == 'POISON' ? '스킬을 준비해요! 불 칸을 피하세요 (맞으면 독)' : '스킬을 준비해요! 불 칸을 피하세요',
+      };
     });
     if (!await _wait(800)) return;
     final rnd = math.Random();
@@ -779,8 +853,8 @@ class _BattleScreenState extends State<BattleScreen> with TickerProviderStateMix
     final isHoly = _isPreview || (activeChar?.imageKey ?? '').startsWith('char_holy');
     final charEmoji = switch (activeChar?.imageKey?.replaceFirst(RegExp(r'_evo\d+$'), '')) {
       'char_manly' => '👊',
-      'char_dragon' => '🐉',
-      'char_knight' => '⚔️',
+      'char_smart' => '🤓',
+      'char_builder' => '📐',
       _ => '🐻',
     };
     final Widget? charIcon =
@@ -844,6 +918,7 @@ class _BattleScreenState extends State<BattleScreen> with TickerProviderStateMix
                             atk: _battle.playerAtk,
                             def: _battle.playerDef,
                             color: const Color(0xFF5F8A30),
+                            effects: _effects.where((x) => x.onPlayer).toList(),
                           ),
                         ),
                       ),
@@ -865,6 +940,7 @@ class _BattleScreenState extends State<BattleScreen> with TickerProviderStateMix
                           def: _battle.monsterDef,
                           color: N2.red,
                           isMonster: true,
+                          effects: _effects.where((x) => !x.onPlayer).toList(),
                         ),
                       ),
                     ],
@@ -918,13 +994,22 @@ class _BattleScreenState extends State<BattleScreen> with TickerProviderStateMix
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
                   decoration: BoxDecoration(
-                    color: _action == 'FLIP' ? N2.line : N2.red,
+                    color: switch (_action) {
+                      'FLIP' => N2.line,
+                      'BUFF' => N2.orange,
+                      'POISON' || 'ZONE' => _poisonColor,
+                      _ => N2.red,
+                    },
                     borderRadius: BorderRadius.circular(16),
                   ),
                   child: Text(
-                      _action == 'FLIP'
-                          ? '판 뒤집기 준비!'
-                          : '스킬 준비!  맞으면 -${_battle.monsterSkillDamage}',
+                      switch (_action) {
+                        'FLIP' => '판 뒤집기 준비!',
+                        'BUFF' => '${BattleEffect.label(_actionEffect)} 준비!',
+                        'POISON' => '🟢 독 던지기 준비!',
+                        'ZONE' => '🟢 독 장판 준비!',
+                        _ => '스킬 준비!  맞으면 -${_battle.monsterSkillDamage}${_actionEffect == 'POISON' ? ' + 독' : ''}',
+                      },
                       style: const TextStyle(
                           color: Colors.white, fontSize: 14, fontWeight: FontWeight.w900)),
                 ),
@@ -1008,6 +1093,8 @@ class _BattleScreenState extends State<BattleScreen> with TickerProviderStateMix
                     cell: cell,
                     boom: _boomCtrl.isAnimating ? _boomCtrl.value : 0,
                     dodged: _dodged,
+                    zone: _zone,
+                    dangerIsZone: _action == 'ZONE',
                   ),
                 ),
               ),
@@ -1123,6 +1210,7 @@ class _HpBar extends StatelessWidget {
   final int def;
   final Color color;
   final bool isMonster;
+  final List<BattleEffect> effects; // 독·버프 (남은 턴)
 
   const _HpBar({
     required this.name,
@@ -1134,6 +1222,7 @@ class _HpBar extends StatelessWidget {
     required this.def,
     required this.color,
     this.isMonster = false,
+    this.effects = const [],
   });
 
   @override
@@ -1157,6 +1246,18 @@ class _HpBar extends StatelessWidget {
                     style: const TextStyle(
                         fontSize: 14, fontWeight: FontWeight.w900, color: N2.ink)),
               ),
+              for (final x in effects)
+                Container(
+                  margin: const EdgeInsets.only(left: 3),
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                  decoration: BoxDecoration(
+                    color: x.onPlayer ? const Color(0xFFD5EDC8) : const Color(0xFFFFE3C2),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: N2.line.withValues(alpha: .4)),
+                  ),
+                  child: Text('${x.icon}${x.left}',
+                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: N2.ink)),
+                ),
             ],
           ),
           const SizedBox(height: 5),
