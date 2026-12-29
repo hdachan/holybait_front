@@ -81,11 +81,13 @@ class RoutineProvider extends ChangeNotifier {
   }
 
   /// '다른 루틴에서 불러오기': 그 루틴의 운동을 순서대로 뒤에 붙임 (이미 고른 운동은 건너뜀). 붙인 개수 반환
-  int addFromRoutine(RoutineModel routine) {
+  // only: 넣을 운동 번호 (null = 전부)
+  int addFromRoutine(RoutineModel routine, {Set<int>? only}) {
     final ex = [...routine.exercises]
       ..sort((a, b) => a.orderIndex.compareTo(b.orderIndex));
     var added = 0;
     for (final re in ex) {
+      if (only != null && !only.contains(re.exerciseId)) continue;
       if (_selectedExercises.any((e) => e.id == re.exerciseId)) continue;
       _selectedExercises.add(ExerciseModel(
         id: re.exerciseId,

@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import '../../auth/provider/auth_provider.dart';
+import '../../../core/guest/guest_gate.dart';
 import '../../step/step_provider.dart';
 import '../../../core/session/reset_user_data.dart';
 import '../../../core/constants/link_constants.dart';
@@ -91,12 +92,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _SectionHeader(title: '화면 모드'),
               const _ModeCard(),
 
+              // ── 게스트: 구글 계정 연결 (2026-12-28) ──
+              if (auth.isGuest) ...[
+                _SectionHeader(title: '구글 계정 연결'),
+                const _GuestLinkCard(),
+              ],
+
               // ── 계정 정보 ──
               _SectionHeader(title: '계정 정보'),
               _Card(children: [
                 _InfoTile(label: '닉네임', value: user?.nickname ?? '-'),
-                _InfoTile(label: '이메일', value: user?.email ?? '-'),
-                _InfoTile(label: '로그인 방식', value: _providerName(user?.provider)),
+                if (!auth.isGuest)
+                  _InfoTile(label: '이메일', value: user?.email ?? '-'),
+                _InfoTile(
+                    label: '로그인 방식',
+                    value: auth.isGuest ? '게스트' : _providerName(user?.provider)),
                 _InfoTile(label: '가입일', value: _formatDate(user?.createdAt)),
               ]),
 
@@ -342,8 +352,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
         backgroundColor: N2.creamLight,
         title: const Text('로그아웃',
             style: TextStyle(color: N2.ink, fontWeight: FontWeight.w700)),
-        content: const Text('로그아웃 하시겠습니까?',
-            style: TextStyle(color: N2.inkSub)),
+        content: Text(
+            context.read<AuthProvider>().isGuest
+                ? '게스트는 로그아웃하면 지금까지 한 기록을 다시 볼 수 없어요.\n기록을 남기려면 먼저 구글 계정을 연결해 주세요.\n\n로그아웃 하시겠습니까?'
+                : '로그아웃 하시겠습니까?',
+            style: const TextStyle(color: N2.inkSub)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
@@ -377,8 +390,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
         backgroundColor: N2.creamLight,
         title: const Text('회원 탈퇴',
             style: TextStyle(color: N2.ink, fontWeight: FontWeight.w700)),
-        content: const Text('탈퇴하면 30일 뒤 운동 기록, 캐릭터, 재화 등 모든 데이터가 삭제되며 그 뒤에는 복구할 수 없습니다.\n30일 안에 다시 로그인하면 복구할 수 있어요.\n\n정말 탈퇴하시겠습니까?',
-            style: TextStyle(color: N2.inkSub)),
+        // 게스트는 다시 로그인할 방법이 없어서 복구 안내를 빼고 바로 못 찾는다고 알림 (2026-12-28)
+        content: Text(
+            context.read<AuthProvider>().isGuest
+                ? '게스트로 쓴 운동 기록과 신발코인을 다시 볼 수 없게 되고, 30일 뒤 모두 삭제돼요.\n게스트는 다시 들어올 방법이 없어 복구할 수 없어요.\n\n정말 탈퇴하시겠습니까?'
+                : '탈퇴하면 30일 뒤 운동 기록, 캐릭터, 재화 등 모든 데이터가 삭제되며 그 뒤에는 복구할 수 없습니다.\n30일 안에 다시 로그인하면 복구할 수 있어요.\n\n정말 탈퇴하시겠습니까?',
+            style: const TextStyle(color: N2.inkSub)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
@@ -412,6 +429,37 @@ class _SettingsScreenState extends State<SettingsScreen> {
 }
 
 // ── 섹션 헤더 ──
+// 게스트에게만: 구글 계정을 연결하면 기록이 안전하고 모험·캐릭터가 열림
+class _GuestLinkCard extends StatelessWidget {
+  const _GuestLinkCard();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
+      decoration: N2.box(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text('지금은 게스트로 쓰고 있어요',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: N2.ink)),
+          const SizedBox(height: 6),
+          const Text(
+              '앱을 지우거나 폰을 바꾸면 기록을 찾을 수 없어요.\n구글 계정을 연결하면 기록과 신발코인이 그대로 이어지고 모험·캐릭터도 열려요.',
+              style: TextStyle(fontSize: 13.5, color: N2.inkSub, height: 1.5)),
+          const SizedBox(height: 12),
+          N2Button(
+            label: '구글 계정 연결',
+            kind: N2ButtonKind.orange,
+            height: 48,
+            onPressed: () => linkGuestToGoogle(context),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _SectionHeader extends StatelessWidget {
   final String title;
   const _SectionHeader({required this.title});

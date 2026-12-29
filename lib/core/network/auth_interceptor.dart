@@ -24,7 +24,9 @@ class AuthInterceptor extends Interceptor {
 
   // 토큰 없이 호출해야 하는 인증 관련 경로
   bool _isAuthPath(String path) =>
-      path.contains('/auth/login') || path.contains('/auth/refresh');
+      path.contains('/auth/login') ||
+      path.contains('/auth/refresh') ||
+      path.contains('/auth/guest');
 
   @override
   void onRequest(RequestOptions options, RequestInterceptorHandler handler) async {
@@ -86,6 +88,13 @@ class AuthInterceptor extends Interceptor {
     } catch (_) {}
 
     final errorCode = AuthErrorCode.fromCode(code);
+
+    // 게스트 → 구글 연결: 403 코드는 연결하려는 구글 계정 이야기라 지금 로그인은 그대로 둠 (만료 재발급만)
+    if (err.requestOptions.path.contains('/auth/link') &&
+        errorCode != AuthErrorCode.accessTokenExpired) {
+      handler.next(err);
+      return;
+    }
 
     switch (errorCode) {
       case AuthErrorCode.accessTokenExpired:

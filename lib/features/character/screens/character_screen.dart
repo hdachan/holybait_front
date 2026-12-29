@@ -896,10 +896,18 @@ class _Slots extends StatelessWidget {
                                 border: N2.orange,
                                 borderWidth: 2.5)
                             : N2.box(radius: 12),
-                        child: FractionallySizedBox(
-                          heightFactor: 0.9,
-                          child: CharacterImage(
-                              imageKey: ch.imageKey, name: ch.characterName),
+                        // 상반신만: 칸보다 크게 그리고 위쪽에 맞춤 → 아래(다리)는 칸 밖으로 잘림 (사용자 요청 2026-12-28)
+                        child: OverflowBox(
+                          maxWidth: w * 1.12,
+                          maxHeight: double.infinity,
+                          alignment: Alignment.topCenter,
+                          child: Padding(
+                            padding: EdgeInsets.only(top: h * 0.06),
+                            child: CharacterImage(
+                                imageKey: ch.imageKey,
+                                name: ch.characterName,
+                                width: w * 1.12),
+                          ),
                         ),
                       ),
                       // 착용 중 표시

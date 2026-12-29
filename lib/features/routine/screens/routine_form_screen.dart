@@ -45,7 +45,31 @@ class _RoutineFormScreenState extends State<RoutineFormScreen> {
         MaterialPageRoute(builder: (_) => const ExercisePickScreen()),
       );
 
-  /// 다른 루틴에서 불러오기: 내 루틴 목록 → 고른 루틴의 운동을 뒤에 붙임
+  /// 루틴을 고른 뒤: 그 루틴 운동 중 넣을 것만 체크해서 뒤에 붙임 (사용자 요청 2026-12-28)
+  Future<void> _pickFromRoutine(RoutineModel r) async {
+    final provider = context.read<RoutineProvider>();
+    final have = provider.selectedExercises.map((e) => e.id).toSet();
+    final picked = await showModalBottomSheet<Set<int>>(
+      context: context,
+      backgroundColor: const Color(0xFFFDF4E4),
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+        side: BorderSide(color: N2.line),
+      ),
+      builder: (_) => _RoutinePickSheet(routine: r, have: have),
+    );
+    if (picked == null || picked.isEmpty || !mounted) return;
+    final added = provider.addFromRoutine(r, only: picked);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text(added > 0 ? '\'${r.name}\'에서 운동 $added개를 넣었어요' : '이미 모두 들어 있는 운동이에요'),
+        duration: const Duration(seconds: 2),
+      ));
+  }
+
+  /// 다른 루틴에서 불러오기: 내 루틴 목록 → 루틴을 고르면 운동을 골라서 뒤에 붙임
   void _loadFromRoutine() {
     final provider = context.read<RoutineProvider>();
     final routines = provider.routines
@@ -101,15 +125,7 @@ class _RoutineFormScreenState extends State<RoutineFormScreen> {
                           behavior: HitTestBehavior.opaque,
                           onTap: () {
                             Navigator.pop(sheet);
-                            final added = provider.addFromRoutine(r);
-                            ScaffoldMessenger.of(context)
-                              ..hideCurrentSnackBar()
-                              ..showSnackBar(SnackBar(
-                                content: Text(added > 0
-                                    ? '\'${r.name}\'에서 운동 $added개를 넣었어요'
-                                    : '이미 모두 들어 있는 운동이에요'),
-                                duration: const Duration(seconds: 2),
-                              ));
+                            _pickFromRoutine(r);
                           },
                           child: Container(
                             padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
@@ -606,6 +622,123 @@ class _AddMoreButton extends StatelessWidget {
               Text('운동 추가하기',
                   style: TextStyle(
                       fontSize: 14, fontWeight: FontWeight.w700, color: N2.inkSub)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 고른 루틴의 운동 중 넣을 것만 체크 (처음엔 아직 없는 운동 전부 체크, 이미 있는 운동은 회색)
+class _RoutinePickSheet extends StatefulWidget {
+  const _RoutinePickSheet({required this.routine, required this.have});
+  final RoutineModel routine;
+  final Set<int> have;
+
+  @override
+  State<_RoutinePickSheet> createState() => _RoutinePickSheetState();
+}
+
+class _RoutinePickSheetState extends State<_RoutinePickSheet> {
+  late final List<RoutineExerciseModel> _list = [...widget.routine.exercises]
+    ..sort((a, b) => a.orderIndex.compareTo(b.orderIndex));
+  late final Set<int> _picked =
+      _list.map((e) => e.exerciseId).where((id) => !widget.have.contains(id)).toSet();
+
+  @override
+  Widget build(BuildContext context) {
+    final canPick = _list.where((e) => !widget.have.contains(e.exerciseId)).length;
+    final allOn = canPick > 0 && _picked.length == canPick;
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.75),
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 10, 20, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const _SheetHandle(),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(widget.routine.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700, color: N2.ink)),
+                  ),
+                  if (canPick > 0)
+                    TextButton(
+                      onPressed: () => setState(() {
+                        if (allOn) {
+                          _picked.clear();
+                        } else {
+                          _picked.addAll(_list.map((e) => e.exerciseId).where((id) => !widget.have.contains(id)));
+                        }
+                      }),
+                      child: Text(allOn ? '모두 해제' : '모두 선택',
+                          style: const TextStyle(color: N2.inkSub, fontWeight: FontWeight.w600)),
+                    ),
+                ],
+              ),
+              const Text('넣을 운동만 골라 주세요',
+                  style: TextStyle(fontSize: 13, color: N2.inkSub)),
+              const SizedBox(height: 12),
+              Flexible(
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: _list.length,
+                  separatorBuilder: (_, __) => const SizedBox(height: 8),
+                  itemBuilder: (_, i) {
+                    final e = _list[i];
+                    final had = widget.have.contains(e.exerciseId);
+                    final on = _picked.contains(e.exerciseId);
+                    return GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: had
+                          ? null
+                          : () => setState(() => on ? _picked.remove(e.exerciseId) : _picked.add(e.exerciseId)),
+                      child: Opacity(
+                        opacity: had ? 0.45 : 1,
+                        child: Container(
+                          padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+                          decoration: N2.box(),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(e.exerciseName,
+                                        style: const TextStyle(
+                                            fontSize: 15.5, fontWeight: FontWeight.w700, color: N2.ink)),
+                                    const SizedBox(height: 2),
+                                    Text(had ? '${e.target} · 이미 들어 있어요' : e.target,
+                                        style: const TextStyle(fontSize: 12, color: N2.inkSub)),
+                                  ],
+                                ),
+                              ),
+                              Icon(
+                                had || on ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
+                                color: had ? N2.inkSub : on ? N2.orange : N2.line,
+                                size: 26,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 14),
+              N2Button(
+                label: _picked.isEmpty ? '고른 운동이 없어요' : '운동 ${_picked.length}개 넣기',
+                kind: N2ButtonKind.orange,
+                onPressed: _picked.isEmpty ? null : () => Navigator.pop(context, Set<int>.from(_picked)),
+              ),
             ],
           ),
         ),

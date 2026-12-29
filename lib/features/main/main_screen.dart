@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../../core/guest/guest_gate.dart';
 import '../../core/analytics/analytics.dart';
 import 'package:provider/provider.dart';
 import '../home/screens/home_screen.dart';
@@ -48,7 +49,8 @@ class _MainScreenState extends State<MainScreen> {
       if (!mounted) return;
       context.read<HollyProvider>().load(); // 드롭세트 숨김 등 (운동 기록 화면에서 씀)
       // 집중모드는 운동만 → 미수령 배틀 팝업 끔 (공지는 띄움, 사용자 결정 2026-12-08)
-      if (!context.read<ViewModeProvider>().isFocus) {
+      if (!context.read<ViewModeProvider>().isFocus &&
+          !context.read<AuthProvider>().isGuest) {
         await checkPendingBattleAndPrompt(context);
       }
       if (mounted) await AppUpdate.showNoticeIfNew(context);
@@ -130,7 +132,14 @@ class _MainScreenState extends State<MainScreen> {
             ? null
             : _BottomBar(
                 currentIndex: main.currentIndex,
-                onTap: main.setIndex,
+                onTap: (i) {
+                  // 게스트는 운동 기록만: 모험·캐릭터 탭은 구글 연결 안내 (2026-12-28)
+                  if ((i == 1 || i == 2) && context.read<AuthProvider>().isGuest) {
+                    showGuestBlockedDialog(context);
+                    return;
+                  }
+                  main.setIndex(i);
+                },
               ),
       ),
     );

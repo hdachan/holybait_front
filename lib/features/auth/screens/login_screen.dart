@@ -243,6 +243,20 @@ class _LoginScreenState extends State<LoginScreen> {
                       child: const GoogleLoginButton(),
                     ),
                   ),
+                  // 로그인 없이 둘러보기 (2026-12-28): 운동 기록만, 나중에 설정에서 구글 연결
+                  const SizedBox(height: 8),
+                  Center(
+                    child: TextButton(
+                      onPressed: () => context.read<AuthProvider>().loginAsGuest(),
+                      child: Text('로그인 없이 둘러보기',
+                          style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.white.withValues(alpha: 0.75),
+                              decoration: TextDecoration.underline,
+                              decorationColor: Colors.white.withValues(alpha: 0.75))),
+                    ),
+                  ),
                   SizedBox(height: MediaQuery.of(context).padding.bottom + 24),
                 ],
               ),

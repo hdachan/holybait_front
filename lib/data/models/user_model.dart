@@ -8,6 +8,7 @@ class UserModel {
   final bool marketingAgreed;
   final bool consentCompleted;
   final int totalSteps;
+  final bool isGuest; // 로그인 없이 둘러보기 계정 (2026-12-28)
 
   UserModel({
     required this.uuid,
@@ -19,6 +20,7 @@ class UserModel {
     required this.marketingAgreed,
     required this.consentCompleted,
     this.totalSteps = 0,
+    this.isGuest = false,
   });
 
   factory UserModel.fromJson(Map<String, dynamic> json) => UserModel(
@@ -31,5 +33,6 @@ class UserModel {
     marketingAgreed:   json['marketingAgreed'] ?? false,
     consentCompleted:  json['consentCompleted'] ?? false,
     totalSteps:        json['totalSteps'] ?? 0,
+    isGuest:           json['guest'] == true || json['provider']?.toString() == 'GUEST',
   );
 }

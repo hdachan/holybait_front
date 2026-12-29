@@ -19,6 +19,25 @@ class AuthRemoteDataSource {
     return AuthResponse.fromJson(res.data);
   }
 
+  // 로그인 없이 둘러보기: 서버가 게스트 계정을 만들고 토큰을 줌 (2026-12-28)
+  Future<AuthResponse> loginAsGuest() async {
+    final res = await _dio.post('/auth/guest', data: {'deviceInfo': deviceInfoLabel});
+    return AuthResponse.fromJson(res.data);
+  }
+
+  // 게스트 계정에 구글 연결 (지금 게스트 토큰으로 보냄)
+  Future<AuthResponse> linkGoogle(String idToken,
+      {bool restore = false, String? choice}) async {
+    final res = await _dio.post('/auth/link', data: {
+      'provider':   'GOOGLE',
+      'idToken':    idToken,
+      'deviceInfo': deviceInfoLabel,
+      if (restore) 'restore': true,
+      if (choice != null) 'choice': choice,
+    });
+    return AuthResponse.fromJson(res.data);
+  }
+
   Future<UserModel> getMe() async {
     final res = await _dio.get(ApiConstants.me);
     return UserModel.fromJson(res.data);

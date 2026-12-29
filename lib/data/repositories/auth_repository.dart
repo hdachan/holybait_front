@@ -3,6 +3,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import '../datasources/auth_remote_ds.dart';
 import '../datasources/auth_local_ds.dart';
 import '../models/user_model.dart';
+import '../models/auth_response.dart';
 
 class AuthRepository {
   final _remote = AuthRemoteDataSource();
@@ -24,6 +25,47 @@ class AuthRepository {
 
   // 로그인 → needsConsent 반환
   Future<bool> loginWithGoogle() async {
+    final token = await _googleToken();
+    _lastToken = token;
+    final authResponse = await _remote.loginWithGoogle(token);
+
+    await _local.saveTokens(
+      accessToken:  authResponse.accessToken,
+      refreshToken: authResponse.refreshToken,
+    );
+
+    return authResponse.needsConsent;
+  }
+
+  // 로그인 없이 둘러보기 → needsConsent 반환 (2026-12-28)
+  Future<bool> loginAsGuest() async {
+    final authResponse = await _remote.loginAsGuest();
+    await _local.saveTokens(
+      accessToken:  authResponse.accessToken,
+      refreshToken: authResponse.refreshToken,
+    );
+    return authResponse.needsConsent;
+  }
+
+  // 게스트 → 구글 연결
+  // - 처음엔 choice 없이 보냄 → 그 구글이 이미 가입돼 있으면 conflict(두 계정 숫자)만 오고 토큰은 없음
+  // - 사용자가 고르면 choice(EXISTING/GUEST)로 방금 고른 구글 토큰 그대로 다시 보냄
+  String? _linkToken;
+  Future<AuthResponse> linkGoogle({String? choice}) async {
+    final token = choice != null && _linkToken != null ? _linkToken! : await _googleToken();
+    _linkToken = token;
+    final authResponse = await _remote.linkGoogle(token, choice: choice);
+    if (authResponse.conflict != null) return authResponse; // 고를 때까지 토큰 그대로
+    _linkToken = null;
+    await _local.saveTokens(
+      accessToken:  authResponse.accessToken,
+      refreshToken: authResponse.refreshToken,
+    );
+    return authResponse;
+  }
+
+  // 구글 계정을 골라 서버에 보낼 토큰을 받음
+  Future<String> _googleToken() async {
     GoogleSignInAccount? googleUser;
 
     if (kIsWeb) {
@@ -40,16 +82,7 @@ class AuthRepository {
     final googleAuth = await googleUser.authentication;
     final token = googleAuth.idToken ?? googleAuth.accessToken;
     if (token == null) throw Exception('토큰 없음');
-
-    _lastToken = token;
-    final authResponse = await _remote.loginWithGoogle(token);
-
-    await _local.saveTokens(
-      accessToken:  authResponse.accessToken,
-      refreshToken: authResponse.refreshToken,
-    );
-
-    return authResponse.needsConsent;
+    return token;
   }
 
   // 방금 로그인에 쓴 구글 토큰 (탈퇴 복구 때 다시 고르지 않고 그대로 씀)

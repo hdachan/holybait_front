@@ -208,6 +208,9 @@ class _ChatTabState extends State<_ChatTab> {
                     holly.dropsetHidden
                         ? ('드롭세트 다시 보이기', '드롭세트 다시 보여줘')
                         : ('드롭세트 숨기기', '드롭세트 숨겨줘'),
+                    holly.allInOne
+                        ? ('한 화면 기록 끄기', '한번에 기록 꺼줘')
+                        : ('한 화면 기록 켜기', '한번에 기록 켜줘'),
                     ('무게 기준', '무게 기준'),
                     ('내 키·몸무게', '내 키 몸무게'),
                   ])
@@ -504,6 +507,11 @@ class _MemoryTabState extends State<_MemoryTab> {
             sub: s.dropsetHidden ? '운동 기록 화면에서 숨겼어요' : '운동 기록 화면에 보여요',
             trailing: _switch(
                 !s.dropsetHidden, () => _update({'dropsetHidden': !s.dropsetHidden})),
+          ),
+          _row(
+            name: '한 화면 기록',
+            sub: s.allInOne ? '루틴 운동을 옆으로 넘기며 한 번에 기록해요' : '운동을 하나씩 따로 기록해요',
+            trailing: _switch(s.allInOne, () => _update({'allInOne': !s.allInOne})),
           ),
         ]),
         _title('무게 기록 기준', '내가 무게를 적는 방식'),

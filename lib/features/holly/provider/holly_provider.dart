@@ -28,6 +28,7 @@ class HollyProvider extends ChangeNotifier {
   HollyProvider({HollyRemoteDataSource? ds}) : _ds = ds ?? HollyRemoteDataSource();
 
   static const _cacheKey = 'holly_dropset_hidden';
+  static const _allKey = 'holly_all_in_one';
   final HollyRemoteDataSource _ds;
 
   HollySettings _settings = const HollySettings();
@@ -43,6 +44,7 @@ class HollyProvider extends ChangeNotifier {
   bool get sending => _sending;
   List<HollyMessage> get messages => List.unmodifiable(_messages);
   bool get dropsetHidden => _settings.dropsetHidden;
+  bool get allInOne => _settings.allInOne;
 
   /// 키·몸무게를 처음 저장할 때인지 → 화면이 동의 창을 먼저 띄움 (지우기는 동의 필요 없음)
   bool needsBodyConsent(Map<String, dynamic> changes) =>
@@ -58,8 +60,10 @@ class HollyProvider extends ChangeNotifier {
       if (!_loaded) {
         final prefs = await SharedPreferences.getInstance();
         if (session != _session) return;
-        if (!_loaded && (prefs.getBool(_cacheKey) ?? false)) {
-          _settings = const HollySettings(dropsetHidden: true);
+        final hidden = prefs.getBool(_cacheKey) ?? false;
+        final all = prefs.getBool(_allKey) ?? false;
+        if (!_loaded && (hidden || all)) {
+          _settings = HollySettings(dropsetHidden: hidden, allInOne: all);
           notifyListeners();
         }
       }
@@ -93,6 +97,7 @@ class HollyProvider extends ChangeNotifier {
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_cacheKey, s.dropsetHidden);
+    await prefs.setBool(_allKey, s.allInOne);
   }
 
   Future<void> send(String text) async {
@@ -144,6 +149,9 @@ class HollyProvider extends ChangeNotifier {
     _sending = false;
     _messages.clear();
     notifyListeners();
-    SharedPreferences.getInstance().then((p) => p.remove(_cacheKey));
+    SharedPreferences.getInstance().then((p) {
+      p.remove(_cacheKey);
+      p.remove(_allKey);
+    });
   }
 }

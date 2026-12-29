@@ -2,9 +2,13 @@ import 'package:flutter/material.dart';
 import '../../../core/analytics/analytics.dart';
 import '../../../data/repositories/auth_repository.dart';
 import '../../../data/models/user_model.dart';
+import '../../../data/models/auth_response.dart';
 import '../../../core/error/app_exception.dart';
 import '../../../core/error/server_error.dart';
 import 'package:dio/dio.dart';
+
+// 게스트 → 구글 연결 결과 (2026-12-28)
+enum GuestLinkResult { linked, switched, needsConfirm, cancelled, failed }
 
 enum AuthStatus { initial, loading, authenticated, unauthenticated, banned, deleted, withdrawPending, error }
 
@@ -22,6 +26,7 @@ class AuthProvider extends ChangeNotifier {
   bool get isAuthenticated    => _status == AuthStatus.authenticated;
   bool get needsConsent       => _needsConsent;
   bool get marketingAgreed    => _user?.marketingAgreed ?? false;
+  bool get isGuest            => _user?.isGuest ?? false; // 로그인 없이 둘러보기
 
   Future<void> checkAuth() async {
     _set(AuthStatus.loading);
@@ -91,6 +96,53 @@ class AuthProvider extends ChangeNotifier {
       }
       _errorMessage = '알 수 없는 오류가 발생했습니다.';
       _set(AuthStatus.error);
+    }
+  }
+
+  // 로그인 없이 둘러보기 (2026-12-28) → 동의 화면부터
+  Future<void> loginAsGuest() async {
+    _set(AuthStatus.loading);
+    try {
+      _needsConsent = await _repository.loginAsGuest();
+      _user = await _repository.getMe();
+      _set(AuthStatus.authenticated);
+    } on DioException catch (e) {
+      _errorMessage = e.response?.statusCode == 429
+          ? '잠시 후 다시 해 주세요.'
+          : '서버에 연결할 수 없습니다.\n잠시 후 다시 시도해주세요.';
+      _set(AuthStatus.error);
+    } catch (_) {
+      _errorMessage = '알 수 없는 오류가 발생했습니다.';
+      _set(AuthStatus.error);
+    }
+  }
+
+  // 게스트 계정에 구글 연결. 성공하면 토큰만 바뀌고, 화면은 부른 쪽이 처음부터 다시 불러옴
+  // 이미 가입한 구글일 때 두 계정 숫자 (needsConfirm 일 때만)
+  LinkConflict? linkConflict;
+
+  Future<GuestLinkResult> linkGoogle({String? choice}) async {
+    try {
+      final r = await _repository.linkGoogle(choice: choice);
+      linkConflict = r.conflict;
+      if (r.conflict != null) return GuestLinkResult.needsConfirm;
+      return r.switchedAccount == true ? GuestLinkResult.switched : GuestLinkResult.linked;
+    } on DioException catch (e) {
+      final code = serverErrorCode(e);
+      if (code == AuthErrorCode.userBanned.code) {
+        _errorMessage = '그 구글 계정은 정지된 계정이에요.';
+      } else if (code == AuthErrorCode.withdrawPending.code) {
+        _errorMessage = '그 구글 계정은 탈퇴 신청한 계정이에요.\n로그아웃 후 그 계정으로 로그인하면 복구할 수 있어요.';
+      } else if (code == AuthErrorCode.userDeleted.code) {
+        _errorMessage = '탈퇴한 구글 계정이에요.';
+      } else {
+        _errorMessage = serverErrorMessage(e) ?? '연결하지 못했어요. 다시 해 주세요.';
+      }
+      return GuestLinkResult.failed;
+    } catch (e) {
+      if (e.toString().contains('Google 로그인 취소')) return GuestLinkResult.cancelled;
+      _errorMessage = '연결하지 못했어요. 다시 해 주세요.';
+      return GuestLinkResult.failed;
     }
   }
 

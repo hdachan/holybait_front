@@ -19,7 +19,27 @@ import '../../../core/view_mode/view_mode_provider.dart';
 class WorkoutLogScreen extends StatefulWidget {
   final List<RoutineExerciseModel> exercises;
 
-  const WorkoutLogScreen({super.key, required this.exercises});
+  /// 한 화면 기록 (홀리, 2026-12-28): 루틴 전체. 탭 묶음 = exercises 번호, 슈퍼세트는 2개 이상 (안쪽 탭)
+  final List<List<int>>? groups;
+  final int initialGroup;
+  final String? routineName;
+
+  const WorkoutLogScreen(
+      {super.key, required this.exercises, this.groups, this.initialGroup = 0, this.routineName});
+
+  factory WorkoutLogScreen.routine(
+      {required String name,
+      required List<List<RoutineExerciseModel>> groups,
+      int initialGroup = 0}) {
+    final flat = <RoutineExerciseModel>[];
+    final idx = <List<int>>[];
+    for (final g in groups) {
+      idx.add([for (final e in g) flat.length + g.indexOf(e)]);
+      flat.addAll(g);
+    }
+    return WorkoutLogScreen(
+        exercises: flat, groups: idx, initialGroup: initialGroup, routineName: name);
+  }
 
   factory WorkoutLogScreen.single(RoutineExerciseModel exercise) =>
       WorkoutLogScreen(exercises: [exercise]);
@@ -27,7 +47,8 @@ class WorkoutLogScreen extends StatefulWidget {
   factory WorkoutLogScreen.superset(List<RoutineExerciseModel> exercises) =>
       WorkoutLogScreen(exercises: exercises);
 
-  bool get isSuperset => exercises.length > 1;
+  bool get isAll => groups != null;
+  bool get isSuperset => !isAll && exercises.length > 1;
 
   @override
   State<WorkoutLogScreen> createState() => _WorkoutLogScreenState();
@@ -37,6 +58,9 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
     with TickerProviderStateMixin {
   final _repository = RoutineRepository();
   late TabController? _tabController;
+  // 한 화면 기록: 바깥 탭(운동·슈퍼세트 묶음) + 슈퍼세트 안쪽 탭
+  TabController? _groupController;
+  List<TabController?> _innerControllers = [];
 
   late List<List<_SetGroup>> _allSets;
   late List<List<WorkoutSetModel>> _allRecentSets;
@@ -75,6 +99,17 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
         ? TabController(length: widget.exercises.length, vsync: this)
         : null;
 
+    if (widget.isAll) {
+      final groups = widget.groups!;
+      _groupController = TabController(
+          length: groups.length,
+          vsync: this,
+          initialIndex: widget.initialGroup.clamp(0, groups.length - 1));
+      _innerControllers = [
+        for (final g in groups) g.length > 1 ? TabController(length: g.length, vsync: this) : null,
+      ];
+    }
+
     _allSets = List.generate(widget.exercises.length, (_) => []);
     _allRecentSets = List.generate(widget.exercises.length, (_) => []);
     _recentGroups = List.generate(widget.exercises.length, (_) => []);
@@ -99,6 +134,10 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
   @override
   void dispose() {
     _tabController?.dispose();
+    _groupController?.dispose();
+    for (final c in _innerControllers) {
+      c?.dispose();
+    }
     _coinAnim.dispose();
     _saveFx.dispose();
     super.dispose();
@@ -501,13 +540,16 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
               children: [
                 _buildTopBar(currency),
                 if (widget.isSuperset) _buildTabs(),
+                if (widget.isAll) _buildTabs(controller: _groupController, labels: _groupLabels()),
                 Expanded(
                   child: Stack(
                     children: [
                       !_isLoaded
                           ? const Center(
                               child: CircularProgressIndicator(color: N2.ink))
-                          : widget.isSuperset
+                          : widget.isAll
+                              ? _allView(_buildEditor, focus: false)
+                              : widget.isSuperset
                               ? TabBarView(
                                   controller: _tabController,
                                   children: List.generate(widget.exercises.length,
@@ -616,12 +658,22 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
         body: Column(
           children: [
             FocusHeader(
-              title: widget.isSuperset ? '슈퍼세트' : widget.exercises.first.exerciseName,
-              subtitle: widget.isSuperset
+              title: widget.isAll
+                  ? (widget.routineName ?? '루틴')
+                  : widget.isSuperset ? '슈퍼세트' : widget.exercises.first.exerciseName,
+              subtitle: widget.isAll
+                  ? '운동 ${widget.groups!.length}개 · 탭을 눌러 넘겨요'
+                  : widget.isSuperset
                   ? widget.exercises.map((e) => e.exerciseName).join(' + ')
                   : widget.exercises.first.target,
               onBack: () => Navigator.maybePop(context),
               actions: [
+                if (widget.isAll)
+                  IconButton(
+                    onPressed: _goEdit,
+                    icon: const Icon(Icons.edit_outlined, color: F.sub, size: 22),
+                    tooltip: '루틴 편집',
+                  ),
                 FocusPill(
                   currency.isCapped
                       ? '오늘 최대'
@@ -631,10 +683,13 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
               ],
             ),
             if (widget.isSuperset) _focusTabs(),
+            if (widget.isAll) _focusTabs(controller: _groupController, labels: _groupLabels()),
             Expanded(
               child: !_isLoaded
                   ? const Center(child: CircularProgressIndicator(color: F.blue))
-                  : widget.isSuperset
+                  : widget.isAll
+                      ? _allView(_focusEditor, focus: true)
+                      : widget.isSuperset
                       ? TabBarView(
                           controller: _tabController,
                           children: List.generate(
@@ -672,7 +727,8 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
     );
   }
 
-  Widget _focusTabs() {
+  Widget _focusTabs({TabController? controller, List<String>? labels}) {
+    final names = labels ?? widget.exercises.map((e) => e.exerciseName).toList();
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
       child: Container(
@@ -682,9 +738,9 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
         child: SizedBox(
           height: 38,
           child: TabBar(
-            controller: _tabController,
-            isScrollable: widget.exercises.length > 3,
-            tabAlignment: widget.exercises.length > 3 ? TabAlignment.start : null,
+            controller: controller ?? _tabController,
+            isScrollable: names.length > 3,
+            tabAlignment: names.length > 3 ? TabAlignment.start : null,
             dividerHeight: 0,
             indicatorSize: TabBarIndicatorSize.tab,
             indicator: BoxDecoration(
@@ -699,10 +755,8 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
             labelStyle: F.t(14, weight: FontWeight.w700),
             unselectedLabelStyle: F.t(14),
             splashBorderRadius: BorderRadius.circular(10),
-            tabs: widget.exercises
-                .map((e) => Tab(
-                    child:
-                        Text(e.exerciseName, maxLines: 1, overflow: TextOverflow.ellipsis)))
+            tabs: names
+                .map((n) => Tab(child: Text(n, maxLines: 1, overflow: TextOverflow.ellipsis)))
                 .toList(),
           ),
         ),
@@ -836,7 +890,9 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
                     ],
                     Flexible(
                       child: Text(
-                        widget.isSuperset ? '슈퍼세트' : widget.exercises.first.exerciseName,
+                        widget.isAll
+                            ? (widget.routineName ?? '루틴')
+                            : widget.isSuperset ? '슈퍼세트' : widget.exercises.first.exerciseName,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
@@ -850,7 +906,9 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
                 ),
                 const SizedBox(height: 1),
                 Text(
-                  widget.isSuperset
+                  widget.isAll
+                      ? '운동 ${widget.groups!.length}개 · 탭을 눌러 넘겨요'
+                      : widget.isSuperset
                       ? widget.exercises.map((e) => e.exerciseName).join(' + ')
                       : widget.exercises.first.target,
                   maxLines: 1,
@@ -862,6 +920,13 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
             ),
           ),
           const SizedBox(width: 8),
+          if (widget.isAll) ...[
+            N2IconButton(
+              icon: const Icon(Icons.edit_outlined, size: 20, color: N2.line),
+              onTap: _goEdit,
+            ),
+            const SizedBox(width: 8),
+          ],
           _CoinCapBadge(currency: currency),
         ],
       ),
@@ -869,11 +934,10 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
   }
 
   /// 슈퍼세트 운동 탭 (크림 칸 안, 고른 칸만 진한 버튼)
-  Widget _buildTabs() {
-    return TutorialTarget(
-      id: 'log_tabs',
-      child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 16),
+  Widget _buildTabs({TabController? controller, List<String>? labels, double top = 0}) {
+    final names = labels ?? widget.exercises.map((e) => e.exerciseName).toList();
+    final bar = Container(
+        margin: EdgeInsets.fromLTRB(16, top, 16, 0),
         padding: const EdgeInsets.all(4),
         decoration: BoxDecoration(
           color: N2.chip,
@@ -882,9 +946,9 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
         child: SizedBox(
           height: 40,
           child: TabBar(
-            controller: _tabController,
-            isScrollable: widget.exercises.length > 3,
-            tabAlignment: widget.exercises.length > 3 ? TabAlignment.start : null,
+            controller: controller ?? _tabController,
+            isScrollable: names.length > 3,
+            tabAlignment: names.length > 3 ? TabAlignment.start : null,
             dividerHeight: 0,
             indicatorSize: TabBarIndicatorSize.tab,
             indicator: BoxDecoration(
@@ -898,15 +962,74 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
             unselectedLabelStyle: const TextStyle(
                 fontFamily: 'Paperlogy', fontSize: 14, fontWeight: FontWeight.w500),
             splashBorderRadius: BorderRadius.circular(10),
-            tabs: widget.exercises
-                .map((e) => Tab(
-                    child: Text(e.exerciseName,
-                        maxLines: 1, overflow: TextOverflow.ellipsis)))
+            tabs: names
+                .map((n) => Tab(
+                    child: Text(n, maxLines: 1, overflow: TextOverflow.ellipsis)))
                 .toList(),
           ),
         ),
-      ),
+      );
+    // 따라하기는 슈퍼세트 탭만 가리킴 (한 화면 기록은 따라하기 중엔 안 열림)
+    return controller == null ? TutorialTarget(id: 'log_tabs', child: bar) : bar;
+  }
+
+  /// 한 화면 기록 바깥 탭 이름: 운동 이름 / 슈퍼세트는 "SS 앞운동+뒷운동"
+  List<String> _groupLabels() => [
+        for (final g in widget.groups!)
+          g.length == 1
+              ? widget.exercises[g.first].exerciseName
+              : 'SS ${g.map((i) => widget.exercises[i].exerciseName).join('+')}',
+      ];
+
+  /// 한 화면 기록 본문: 바깥 탭마다 운동 하나, 슈퍼세트는 안쪽 탭 (묶음 그대로, 사용자 결정 2026-12-28)
+  Widget _allView(Widget Function(int) editor, {required bool focus}) {
+    final groups = widget.groups!;
+    return TabBarView(
+      controller: _groupController,
+      children: [
+        for (var gi = 0; gi < groups.length; gi++)
+          groups[gi].length == 1
+              ? editor(groups[gi].first)
+              : Column(children: [
+                  focus
+                      ? _focusTabs(
+                          controller: _innerControllers[gi],
+                          labels: [for (final i in groups[gi]) widget.exercises[i].exerciseName])
+                      : _buildTabs(
+                          controller: _innerControllers[gi],
+                          labels: [for (final i in groups[gi]) widget.exercises[i].exerciseName],
+                          top: 10),
+                  Expanded(
+                    child: TabBarView(
+                      controller: _innerControllers[gi],
+                      children: [for (final i in groups[gi]) editor(i)],
+                    ),
+                  ),
+                ]),
+      ],
     );
+  }
+
+  /// ✏️ 루틴 편집: 저장 안 된 기록이 있으면 먼저 물어봄 → 루틴 상세가 편집 상태로 열리고, 저장하면 이 화면이 다시 열림
+  Future<void> _goEdit() async {
+    if (_isEdited) {
+      final choice = await showDialog<String>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('저장하지 않은 기록이 있어요'),
+          content: const Text('루틴을 편집하러 가기 전에 지금 기록을 저장할까요?'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('취소')),
+            TextButton(onPressed: () => Navigator.pop(ctx, 'skip'), child: const Text('저장 안 함')),
+            TextButton(onPressed: () => Navigator.pop(ctx, 'save'), child: const Text('저장하고 편집')),
+          ],
+        ),
+      );
+      if (choice == null || !mounted) return;
+      if (choice == 'save' && !await _save(showFx: false)) return;
+      if (!mounted) return;
+    }
+    Navigator.pop(context, 'edit');
   }
 
   Widget _buildEditor(int index) {

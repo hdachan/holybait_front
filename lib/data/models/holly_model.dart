@@ -8,6 +8,7 @@ class HollySettings {
   final double? heightCm;
   final double? weightKg;
   final bool bodyConsented; // 키·몸무게 수집(선택)에 동의했는지
+  final bool allInOne; // 루틴 운동을 한 화면에서 탭으로 넘기며 기록 (2026-12-28)
 
   const HollySettings({
     this.dropsetHidden = false,
@@ -15,6 +16,7 @@ class HollySettings {
     this.heightCm,
     this.weightKg,
     this.bodyConsented = false,
+    this.allInOne = false,
   });
 
   factory HollySettings.fromJson(Map<String, dynamic> json) => HollySettings(
@@ -23,6 +25,7 @@ class HollySettings {
         heightCm: (json['heightCm'] as num?)?.toDouble(),
         weightKg: (json['weightKg'] as num?)?.toDouble(),
         bodyConsented: json['bodyConsented'] ?? false,
+        allInOne: json['allInOne'] ?? false,
       );
 }
 

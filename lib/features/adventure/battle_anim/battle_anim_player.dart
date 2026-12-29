@@ -39,6 +39,29 @@ class BattleAnimController {
   double _deathT = -1; // -1 = 살아 있음
   Completer<void>? _done;
 
+  // 타격감 (2026-12-29): 맞는 순간 잠깐 멈춤 + 번쩍임 + 밀려남 + 파편 + 궤적
+  double _impactAt = -1; // 이 장면에서 맞는 시각(ms), -1 = 없음
+  double _impactAge = -1; // 맞은 뒤 지난 시간(ms), -1 = 없음
+  double _stop = 0; // 남은 멈춤 시간(ms)
+  double _power = 1; // 세기 (필살기는 크게)
+  int _seed = 0;
+
+  /// 맞은 뒤 지난 시간(ms). 없으면 -1
+  double get impactAge => _impactAge;
+  double get impactAt => _impactAt;
+  double get impactPower => _power;
+  int get impactSeed => _seed;
+  static const impactMs = 700.0; // 파편이 다 사라지는 시간
+
+  /// 지금 장면의 가장자리 번쩍임 (색, 진하기). 없으면 null — 화면 전체에 칠할 때 씀
+  (Color, double)? edgeFlashNow(BattleAnimConfig config) {
+    final f = config.views[_view]?.edgeFlash;
+    final p = f?.timed.progress(_t);
+    if (f == null || p == null) return null;
+    final a = f.timed.value * (p < 0.15 ? p / 0.15 : 1 - (p - 0.15) / 0.85);
+    return (f.color, a.clamp(0.0, 1.0));
+  }
+
   String get view => _view;
   String? get damageText => _damageText;
   double get t => _t;
@@ -47,11 +70,14 @@ class BattleAnimController {
   double get death => _deathT < 0 ? 0 : (_deathT / deathMs).clamp(0.0, 1.0);
 
   /// 장면 재생. 끝나면 완료되는 Future
-  Future<void> play(String view, {String? damageText}) {
+  /// impactMs: 이 시각에 몬스터가 맞음 (멈춤·번쩍임·밀려남·파편, 그 전엔 궤적). power: 세기
+  Future<void> play(String view, {String? damageText, double? impactMs, double power = 1}) {
     _finish();
     _view = view;
     _damageText = damageText;
     _t = 0;
+    _impactAt = impactMs ?? -1;
+    _power = power;
     final c = Completer<void>();
     _done = c;
     return c.future;
@@ -67,12 +93,31 @@ class BattleAnimController {
   }
 
   void _advance(double dt, double totalMs) {
+    // 맞은 순간 아주 잠깐 전부 멈춤 (히트스톱)
+    if (_stop > 0) {
+      _stop -= dt;
+      if (_stop > 0) return;
+      dt = -_stop;
+      _stop = 0;
+    }
+    if (_impactAge >= 0) {
+      _impactAge += dt;
+      if (_impactAge > impactMs) _impactAge = -1;
+    }
+    final before = _t;
     _t += dt;
+    if (_impactAt >= 0 && before < _impactAt && _t >= _impactAt) {
+      _t = _impactAt;
+      _impactAge = 0;
+      _stop = 60 + 40 * (_power - 1);
+      _seed++;
+    }
     if (_deathT >= 0) _deathT += dt;
     if (_view != idleView && _t >= totalMs) {
       _view = idleView;
       _damageText = null;
       _t = 0;
+      _impactAt = -1; // 대기 장면에서 시간이 다시 이 시각을 지나도 또 맞지 않게
       _finish();
     }
   }
@@ -91,6 +136,7 @@ class BattleAnimStage extends StatefulWidget {
   final String? damageText; // null이면 JSON 값
   final Color background;
   final VoidCallback? onFinished;
+  final bool edgeFlash; // false면 가장자리 번쩍임을 무대에 안 칠함 (화면이 따로 칠할 때)
 
   /// 있으면 장면·데미지 글자는 controller가 정함 (view는 대기 장면 대신 쓰는 기본값)
   final BattleAnimController? controller;
@@ -106,6 +152,7 @@ class BattleAnimStage extends StatefulWidget {
     this.background = const Color(0xFF1F2A1F),
     this.onFinished,
     this.controller,
+    this.edgeFlash = true,
   });
 
   @override
@@ -168,6 +215,11 @@ class _BattleAnimStageState extends State<BattleAnimStage> with SingleTickerProv
         damageText: c == null ? widget.damageText : c.damageText,
         background: widget.background,
         monsterDeath: c?.death ?? 0,
+        impactAge: c?.impactAge ?? -1,
+        impactAt: c != null && c.view != BattleAnimController.idleView ? c.impactAt : -1,
+        impactPower: c?.impactPower ?? 1,
+        impactSeed: c?.impactSeed ?? 0,
+        paintEdgeFlash: widget.edgeFlash,
       ),
       size: Size.infinite,
     );
@@ -184,6 +236,11 @@ class BattleAnimPainter extends CustomPainter {
   final String? damageText;
   final Color background;
   final double monsterDeath; // 0~1
+  final double impactAge; // 맞은 뒤 지난 시간(ms), -1 = 없음
+  final double impactAt; // 이 장면에서 맞는 시각(ms), -1 = 없음 (궤적용)
+  final double impactPower;
+  final int impactSeed;
+  final bool paintEdgeFlash;
 
   BattleAnimPainter({
     required this.config,
@@ -193,6 +250,11 @@ class BattleAnimPainter extends CustomPainter {
     required this.damageText,
     required this.background,
     this.monsterDeath = 0,
+    this.impactAge = -1,
+    this.impactAt = -1,
+    this.impactPower = 1,
+    this.impactSeed = 0,
+    this.paintEdgeFlash = true,
   });
 
   @override
@@ -220,6 +282,8 @@ class BattleAnimPainter extends CustomPainter {
     }
     canvas.save();
     canvas.translate(W / 2 + sx, H / 2 + sy);
+    Offset hitPoint = Offset.zero; // 몬스터 가운데 (궤적·파편 기준)
+    double hitSize = 200;
 
     for (final role in _roleOrder) {
       final layer = view.layers[role];
@@ -242,6 +306,18 @@ class BattleAnimPainter extends CustomPainter {
         alpha *= 1 - d;
       }
       if (role == 'monster') {
+        hitPoint = Offset(layer.x, layer.y - h * .08);
+        hitSize = w;
+        // 맞으면 뒤로 밀려남: 빠르게 밀리고(70ms) 천천히 돌아옴
+        final ka = impactAge;
+        if (ka >= 0 && ka < 420) {
+          final k = ka < 70 ? Curves.easeOut.transform(ka / 70) : 1 - Curves.easeInOut.transform((ka - 70) / 350);
+          canvas.translate(0, -16 * impactPower * k);
+          canvas.rotate((impactSeed.isEven ? 1 : -1) * .035 * k);
+          canvas.scale(1 - .07 * impactPower * k);
+        }
+      }
+      if (role == 'monster') {
         // 몬스터가 다가옴: 빠르게 커지고(35%) 천천히 돌아감(65%)
         final lu = view.lunge;
         final p = lu?.progress(t);
@@ -260,13 +336,28 @@ class BattleAnimPainter extends CustomPainter {
           ..blendMode = _blend(layer.blend)
           ..color = Color.fromRGBO(255, 255, 255, alpha),
       );
+      // 맞는 순간 몬스터가 하얗게 번쩍
+      final flash = role == 'monster' ? _flashAlpha() : 0.0;
+      if (flash > 0) {
+        canvas.drawImageRect(
+          im,
+          Rect.fromLTWH(0, 0, im.width.toDouble(), im.height.toDouble()),
+          Rect.fromLTWH(-w / 2, -h / 2, w, h),
+          Paint()
+            ..filterQuality = FilterQuality.medium
+            ..colorFilter = ColorFilter.mode(
+                const Color(0xFFFFFFFF).withValues(alpha: flash * alpha), BlendMode.srcATop),
+        );
+      }
       canvas.restore();
     }
 
+    _paintTrail(canvas, H, hitPoint, hitSize);
+    _paintDebris(canvas, hitPoint, hitSize);
     _paintDamage(canvas);
     canvas.restore(); // 흔들림
     canvas.restore(); // 무대 좌표
-    _paintEdgeFlash(canvas, size.width, size.height);
+    if (paintEdgeFlash) _paintEdgeFlash(canvas, size.width, size.height);
     canvas.restore(); // saveLayer
     canvas.restore();
   }
@@ -335,6 +426,105 @@ class BattleAnimPainter extends CustomPainter {
   }
 
   static double _smooth(double q) => q * q * (3 - 2 * q);
+
+  double _flashAlpha() {
+    final a = impactAge;
+    if (a < 0 || a > 170) return 0;
+    return a < 50 ? .92 : .92 * (1 - (a - 50) / 120);
+  }
+
+  // 궤적: 아래(내 쪽)에서 몬스터까지 빛줄기가 날아가고, 맞은 뒤 꼬리가 따라 들어가며 사라짐
+  void _paintTrail(Canvas canvas, double H, Offset hit, double size) {
+    const lead = 160.0; // 맞기 전 날아가는 시간
+    double head, tail, fade = 1;
+    if (impactAt >= 0 && impactAge < 0 && t >= impactAt - lead && t < impactAt) {
+      head = (t - (impactAt - lead)) / lead;
+      tail = math.max(0, head - .5);
+    } else if (impactAge >= 0 && impactAge < 130) {
+      head = 1;
+      tail = .5 + .5 * impactAge / 130;
+      fade = 1 - impactAge / 130;
+    } else {
+      return;
+    }
+    head = Curves.easeIn.transform(head.clamp(0.0, 1.0));
+    final start = Offset(hit.dx + size * (impactSeed.isEven ? -.55 : .55), H / 2 + 20);
+    final ctrl = Offset((start.dx + hit.dx) / 2 + size * (impactSeed.isEven ? .5 : -.5), (start.dy + hit.dy) / 2);
+    Offset at(double q) => Offset(
+          (1 - q) * (1 - q) * start.dx + 2 * (1 - q) * q * ctrl.dx + q * q * hit.dx,
+          (1 - q) * (1 - q) * start.dy + 2 * (1 - q) * q * ctrl.dy + q * q * hit.dy,
+        );
+    const n = 14;
+    final wMax = size * .045 * impactPower;
+    for (var pass = 0; pass < 2; pass++) {
+      for (var i = 0; i < n; i++) {
+        final q0 = tail + (head - tail) * i / n, q1 = tail + (head - tail) * (i + 1) / n;
+        final f = (i + 1) / n; // 머리 쪽일수록 굵고 진함
+        canvas.drawLine(
+          at(q0),
+          at(q1),
+          Paint()
+            ..strokeCap = StrokeCap.round
+            ..strokeWidth = pass == 0 ? wMax * 2.2 * f : wMax * f
+            ..color = (pass == 0 ? const Color(0xFFF8A24A) : const Color(0xFFFFFBEA))
+                .withValues(alpha: (pass == 0 ? .45 : .95) * f * fade),
+        );
+      }
+    }
+  }
+
+  // 파편: 맞은 곳에서 조각이 튀고 떨어지며 사라짐 + 하얀 고리
+  void _paintDebris(Canvas canvas, Offset hit, double size) {
+    final age = impactAge;
+    if (age < 0) return;
+    final s = age / 1000; // 초
+    // 고리
+    if (age < 230) {
+      final q = age / 230;
+      canvas.drawCircle(
+        hit,
+        size * (.12 + .45 * Curves.easeOut.transform(q)) * impactPower,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = size * .06 * (1 - q) + 1
+          ..color = const Color(0xFFFFFFFF).withValues(alpha: .9 * (1 - q)),
+      );
+    }
+    final rnd = math.Random(impactSeed * 7919);
+    final count = (12 * impactPower).round();
+    const colors = [Color(0xFFFFF6E8), Color(0xFFF8C27C), Color(0xFFFFFFFF), Color(0xFFE8873A)];
+    for (var i = 0; i < count; i++) {
+      final ang = -math.pi / 2 + (rnd.nextDouble() - .5) * math.pi * 1.7;
+      final speed = size * (1.4 + rnd.nextDouble() * 2.2) * (.8 + .2 * impactPower);
+      final life = .38 + rnd.nextDouble() * .3;
+      final spin = (rnd.nextDouble() - .5) * 18;
+      final len = size * (.016 + rnd.nextDouble() * .022);
+      final color = colors[rnd.nextInt(colors.length)];
+      if (s > life) continue;
+      final p = Offset(
+        hit.dx + math.cos(ang) * speed * s,
+        hit.dy + math.sin(ang) * speed * s + .5 * size * 9 * s * s,
+      );
+      final a = (1 - s / life).clamp(0.0, 1.0);
+      canvas.save();
+      canvas.translate(p.dx, p.dy);
+      canvas.rotate(ang + spin * s);
+      final path = Path()
+        ..moveTo(-len, 0)
+        ..lineTo(0, -len * .45)
+        ..lineTo(len, 0)
+        ..lineTo(0, len * .45)
+        ..close();
+      canvas.drawPath(path, Paint()..color = color.withValues(alpha: a));
+      canvas.drawPath(
+          path,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.5
+            ..color = const Color(0xFF5A3A20).withValues(alpha: a * .6));
+      canvas.restore();
+    }
+  }
 
   static BlendMode _blend(String b) {
     switch (b) {

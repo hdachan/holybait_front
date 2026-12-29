@@ -11,6 +11,7 @@ import '../../../core/widgets/n2.dart';
 import '../../../core/widgets/press_bounce.dart';
 import '../../../core/widgets/focus_ui.dart';
 import '../../../core/view_mode/view_mode_provider.dart';
+import '../../holly/provider/holly_provider.dart';
 
 class RoutineDetailScreen extends StatefulWidget {
   final RoutineModel routine;
@@ -28,6 +29,8 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
   late List<_RowItem> _rows;
   final Set<int> _selecting = {};
   List<_RowItem>? _rowsSnapshot;
+  // 한 화면 기록에서 ✏️로 편집하러 왔으면: 편집 저장 뒤 이 탭으로 기록 화면을 다시 엶
+  int? _reopenGroup;
 
   @override
   void initState() {
@@ -241,6 +244,13 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
           _isSaving = false;
         });
         _tutorial.event('edit_saved');
+        final reopen = _reopenGroup;
+        _reopenGroup = null;
+        if (reopen != null) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _openAll(reopen);
+          });
+        }
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: const Row(children: [
             Icon(Icons.check_circle_outline, color: Colors.white, size: 18),
@@ -272,6 +282,7 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
   }
 
   void _exitEditMode() {
+    _reopenGroup = null;
     setState(() {
       _isEditMode = false;
       _selecting.clear();
@@ -323,6 +334,39 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
         ),
       ),
     );
+  }
+
+  /// 운동(또는 슈퍼세트)을 눌렀을 때. 홀리 '한 화면 기록'이 켜져 있으면 루틴 전체를 탭으로 (2026-12-28)
+  Future<void> _openLog(_RowItem row) async {
+    final all = context.read<HollyProvider>().allInOne && !_tutorial.active;
+    if (!all) {
+      Navigator.push(
+          context,
+          MaterialPageRoute(
+              builder: (_) => row is _SingleItem
+                  ? WorkoutLogScreen.single(row.exercise)
+                  : WorkoutLogScreen.superset((row as _SupersetItem).exercises)));
+      return;
+    }
+    await _openAll(_rows.indexOf(row));
+  }
+
+  Future<void> _openAll(int start) async {
+    if (_rows.isEmpty) return;
+    final groups = [
+      for (final r in _rows)
+        r is _SingleItem ? [r.exercise] : (r as _SupersetItem).exercises,
+    ];
+    final at = start.clamp(0, groups.length - 1);
+    final result = await Navigator.push<String>(
+        context,
+        MaterialPageRoute(
+            builder: (_) => WorkoutLogScreen.routine(
+                name: widget.routine.name, groups: groups, initialGroup: at)));
+    if (result == 'edit' && mounted) {
+      _reopenGroup = at;
+      _enterEdit();
+    }
   }
 
   void _enterEdit() => setState(() {
@@ -429,8 +473,7 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
         singles.add(_FocusExerciseRow(
           number: n,
           ex: row.exercise,
-          onTap: () => Navigator.push(context,
-              MaterialPageRoute(builder: (_) => WorkoutLogScreen.single(row.exercise))),
+          onTap: () => _openLog(row),
         ));
       } else {
         flush();
@@ -440,8 +483,7 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
           padding: const EdgeInsets.only(bottom: 12),
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTap: () => Navigator.push(context,
-                MaterialPageRoute(builder: (_) => WorkoutLogScreen.superset(ss.exercises))),
+            onTap: () => _openLog(ss),
             child: _FocusSupersetCard(
               item: ss,
               trailing: const Icon(Icons.chevron_right_rounded, size: 24, color: F.faint),
@@ -731,19 +773,13 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
     if (row is _SingleItem) {
       return _SingleCard(
         item: row,
-        onTap: () => Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => WorkoutLogScreen.single(row.exercise)),
-        ),
+        onTap: () => _openLog(row),
       );
     } else {
       final ss = row as _SupersetItem;
       return _SupersetCard(
         item: ss,
-        onTap: () => Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => WorkoutLogScreen.superset(ss.exercises)),
-        ),
+        onTap: () => _openLog(ss),
       );
     }
   }
