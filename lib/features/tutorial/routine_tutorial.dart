@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../data/datasources/quest_remote_ds.dart';
+import '../../main.dart' show scaffoldMessengerKey;
+import '../auth/provider/auth_provider.dart';
 
 /// 따라하기 튜토리얼 2개 (튜토리얼 퀘스트에 하나씩)
 /// - 🅰 루틴 만들기 (퀘스트 create_routine): 루틴 탭에 처음 들어올 때
@@ -324,10 +327,13 @@ class TutorialLayer extends StatefulWidget {
   State<TutorialLayer> createState() => _TutorialLayerState();
 }
 
-class _TutorialLayerState extends State<TutorialLayer> with SingleTickerProviderStateMixin {
+class _TutorialLayerState extends State<TutorialLayer> with TickerProviderStateMixin {
   final _t = RoutineTutorial.instance;
   final _layerKey = GlobalKey();
   late final Ticker _ticker;
+  // 강조 칸 고리·꼬리 움직임 (1.4초 반복)
+  late final AnimationController _pulse =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 1400));
   Rect? _hole;
   bool _show = false;
   bool _canNext = false;
@@ -344,6 +350,8 @@ class _TutorialLayerState extends State<TutorialLayer> with SingleTickerProvider
 
   void _onChange() {
     if (_t.active && !_ticker.isActive) _ticker.start();
+    if (_t.active && !_pulse.isAnimating) _pulse.repeat();
+    if (!_t.active) _pulse.stop();
     if (!_t.active && _ticker.isActive) {
       _ticker.stop();
       _hole = null;
@@ -425,6 +433,17 @@ class _TutorialLayerState extends State<TutorialLayer> with SingleTickerProvider
     }
   }
 
+  // 건너뛰기: 끝내고 다시 보는 곳 안내
+  void _skip() {
+    _t.finish();
+    scaffoldMessengerKey.currentState
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(const SnackBar(
+        content: Text('따라하기는 캐릭터 탭 퀘스트 창에서 다시 볼 수 있어요'),
+        duration: Duration(seconds: 3),
+      ));
+  }
+
   Rect? _rectOf(_TargetState t, TutorialStep s) {
     final box = t.context.findRenderObject() as RenderBox;
     final layer = _layerKey.currentContext?.findRenderObject() as RenderBox?;
@@ -437,6 +456,7 @@ class _TutorialLayerState extends State<TutorialLayer> with SingleTickerProvider
   void dispose() {
     _t.removeListener(_onChange);
     _ticker.dispose();
+    _pulse.dispose();
     super.dispose();
   }
 
@@ -493,27 +513,36 @@ class _TutorialLayerState extends State<TutorialLayer> with SingleTickerProvider
     }
 
     // 말풍선 자리: 뚫린 곳 아래 → 위 → (둘 다 좁으면) 화면 아래쪽에 겹쳐서
-    final bubbleW = (size.width - 32).clamp(0.0, 320.0);
+    final bubbleW = (size.width - 36).clamp(0.0, 340.0);
     final text = _t.textOf(s);
-    final lines = '\n'.allMatches(text).length + 1;
-    final bubbleH = lines * 21.0 + 80; // 대략의 높이
+    final (title, body) = _splitText(text);
+    int lineCount(String? t) => t == null ? 0 : '\n'.allMatches(t).length + 1;
+    // 대략의 높이: 위 줄 + 제목 + 설명 + 버튼
+    final bubbleH = 150.0 + lineCount(title) * 27 + lineCount(body) * 22;
     double? top, bottom;
+    bool? arrowUp; // 꼬리: true = 말풍선이 아래(꼬리는 위를 가리킴)
     if (hole != null) {
-      if (bottomLimit - hole.bottom >= bubbleH + 12) {
-        top = hole.bottom + 12;
-      } else if (hole.top - safeTop >= bubbleH + 12) {
-        bottom = size.height - hole.top + 12;
+      if (bottomLimit - hole.bottom >= bubbleH + 16) {
+        top = hole.bottom + 16;
+        arrowUp = true;
+      } else if (hole.top - safeTop >= bubbleH + 16) {
+        bottom = size.height - hole.top + 16;
+        arrowUp = false;
       } else {
         bottom = size.height - bottomLimit + 16;
       }
     }
+    final arrowX = (hole?.center.dx ?? 0).clamp(40.0, size.width - 40);
     final left = ((hole?.center.dx ?? size.width / 2) - bubbleW / 2)
         .clamp(16.0, (size.width - bubbleW - 16).clamp(16.0, double.infinity));
 
     final isRoutineEnd = s.isFinish && _t.kind == TutorialKind.routine;
     final bubble = _Bubble(
+      name: _t.kind == TutorialKind.log ? '운동 기록하기' : '루틴 만들기',
       text: text,
-      progress: '${_t.stepNumber} / ${_t.stepCount}',
+      n: _t.stepNumber,
+      total: _t.stepCount,
+      isFinish: s.isFinish,
       // [다음]: 일이 일어나야 넘어가는 단계에는 없음
       nextLabel: s.isFinish
           ? s.finishNext
@@ -537,7 +566,8 @@ class _TutorialLayerState extends State<TutorialLayer> with SingleTickerProvider
               if (j != null) _t._jumpTo(j);
             }
           : null,
-      onStop: s.isFinish ? null : _t.finish,
+      // 게스트는 퀘스트 창을 못 열어서 다시 볼 방법이 없음 → 건너뛰기 없음
+      onStop: (s.isFinish || context.read<AuthProvider>().isGuest) ? null : _skip,
     );
 
     return Material(
@@ -545,9 +575,29 @@ class _TutorialLayerState extends State<TutorialLayer> with SingleTickerProvider
       child: Stack(
         children: [
           IgnorePointer(
-            child: CustomPaint(size: size, painter: _DimPainter(hole, s.radius)),
+            child: AnimatedBuilder(
+              animation: _pulse,
+              builder: (_, __) =>
+                  CustomPaint(size: size, painter: _DimPainter(hole, s.radius, _pulse.value)),
+            ),
           ),
           ...blockers,
+          if (hole != null && arrowUp != null)
+            AnimatedBuilder(
+              animation: _pulse,
+              builder: (_, __) {
+                // 1.4초에 한 번 5px 위로 (시안 tt-point)
+                final ph = _pulse.value;
+                final bob = -5 * (ph < .5 ? ph * 2 : 2 - ph * 2);
+                return Positioned(
+                  left: arrowX - 12,
+                  top: (arrowUp! ? hole.bottom + 3 : hole.top - 17) + bob,
+                  width: 24,
+                  height: 14,
+                  child: IgnorePointer(child: CustomPaint(painter: _ArrowPainter(arrowUp))),
+                );
+              },
+            ),
           if (hole == null)
             Center(child: SizedBox(width: bubbleW, child: bubble))
           else
@@ -564,14 +614,25 @@ class _TutorialLayerState extends State<TutorialLayer> with SingleTickerProvider
   }
 }
 
+// ── 모양 (시안 holyhabit_tutorial.zip, 2026-12-30) ──────────────
+const _ttLine = Color(0xFF5A3A20);
+const _ttInk = Color(0xFF2B1A10);
+const _ttSub = Color(0xFF5A3A20);
+const _ttMuted = Color(0xFF7A5A3A);
+const _ttPaper = Color(0xFFFFFBF3);
+const _ttAccent = Color(0xFFC77A1E);
+const _ttOrange = Color(0xFFF3AC51);
+const _ttDim = Color(0x9E2B1A10); // rgba(43,26,16,.62)
+
 class _DimPainter extends CustomPainter {
-  _DimPainter(this.hole, this.radius);
+  _DimPainter(this.hole, this.radius, this.pulse);
   final Rect? hole;
   final double radius;
+  final double pulse; // 0~1, 1.4초마다 한 번
 
   @override
   void paint(Canvas canvas, Size size) {
-    final dimPaint = Paint()..color = Colors.black.withOpacity(0.72);
+    final dimPaint = Paint()..color = _ttDim;
     final h = hole;
     if (h == null) {
       canvas.drawRect(Offset.zero & size, dimPaint);
@@ -584,32 +645,122 @@ class _DimPainter extends CustomPainter {
       ..addRect(Offset.zero & size)
       ..addRRect(rr);
     canvas.drawPath(dim, dimPaint);
-    // 흰 테두리 + 바깥 은은한 빛 → 어두운 화면에서도 어디인지 잘 보이게
-    canvas.drawRRect(
-      rr.inflate(2),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 6
-        ..color = Colors.white.withOpacity(0.25)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6),
-    );
+    // 주황 고리가 바깥으로 퍼지며 사라짐 (0 → 8px, 진하게 → 투명)
+    final p = pulse < .5 ? pulse * 2 : 2 - pulse * 2;
+    if (p > 0) {
+      final ring = Path()
+        ..fillType = PathFillType.evenOdd
+        ..addRRect(rr.inflate(8 * p))
+        ..addRRect(rr);
+      canvas.drawPath(ring, Paint()..color = _ttOrange.withOpacity(.8 * (1 - p)));
+    }
     canvas.drawRRect(
       rr,
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2
-        ..color = Colors.white,
+        ..color = _ttOrange,
     );
   }
 
   @override
-  bool shouldRepaint(_DimPainter old) => old.hole != hole || old.radius != radius;
+  bool shouldRepaint(_DimPainter old) =>
+      old.hole != hole || old.radius != radius || old.pulse != pulse;
 }
+
+/// 말풍선 꼬리 (크림 삼각형 + 갈색 선)
+class _ArrowPainter extends CustomPainter {
+  _ArrowPainter(this.up);
+  final bool up;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    final path = up
+        ? (Path()
+          ..moveTo(0, h)
+          ..lineTo(w / 2, 0)
+          ..lineTo(w, h))
+        : (Path()
+          ..moveTo(0, 0)
+          ..lineTo(w / 2, h)
+          ..lineTo(w, 0));
+    canvas.drawPath(path, Paint()..color = _ttPaper);
+    canvas.drawPath(
+        path,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1
+          ..color = _ttLine);
+  }
+
+  @override
+  bool shouldRepaint(_ArrowPainter old) => old.up != up;
+}
+
+/// "제목\n\n설명" → 제목·설명 (빈 줄이 없으면 전부 제목)
+(String, String?) _splitText(String text) {
+  final i = text.indexOf('\n\n');
+  if (i < 0) return (text, null);
+  return (text.substring(0, i), text.substring(i + 2));
+}
+
+Widget _ttBar(int n, int total) => Row(children: [
+      for (var k = 0; k < total; k++) ...[
+        if (k > 0) const SizedBox(width: 3),
+        Expanded(
+          child: Container(
+            height: 6,
+            decoration: BoxDecoration(
+              color: k < n ? _ttOrange : const Color(0xFFE3D3B8),
+              borderRadius: BorderRadius.circular(3),
+            ),
+          ),
+        ),
+      ],
+    ]);
+
+Widget _ttButton(String label, VoidCallback? onTap, {double height = 50, double size = 16}) => Opacity(
+      opacity: onTap == null ? .45 : 1,
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          height: height,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            gradient: const LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0xFFF8C27C), _ttOrange],
+              stops: [0, .5],
+            ),
+            border: Border.all(color: _ttLine),
+            boxShadow: const [BoxShadow(color: Color(0x595A3A20), offset: Offset(0, 2))],
+          ),
+          child: Text(label, style: TextStyle(fontSize: size, fontWeight: FontWeight.w900, color: _ttInk)),
+        ),
+      ),
+    );
+
+Widget _ttGhost(String label, VoidCallback onTap) => GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        height: 44,
+        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        child: Text(label, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: _ttMuted)),
+      ),
+    );
 
 class _Bubble extends StatelessWidget {
   const _Bubble({
+    required this.name,
     required this.text,
-    required this.progress,
+    required this.n,
+    required this.total,
+    required this.isFinish,
     required this.nextLabel,
     required this.nextEnabled,
     required this.onNext,
@@ -619,8 +770,11 @@ class _Bubble extends StatelessWidget {
     required this.onStop,
   });
 
+  final String name;
   final String text;
-  final String progress;
+  final int n;
+  final int total;
+  final bool isFinish;
   final String? nextLabel;
   final bool nextEnabled;
   final VoidCallback onNext;
@@ -629,71 +783,145 @@ class _Bubble extends StatelessWidget {
   final VoidCallback? onPrev;
   final VoidCallback? onStop;
 
+  static const _shadow = [
+    BoxShadow(color: Color(0x595A3A20), offset: Offset(0, 4)),
+    BoxShadow(color: Color(0x4D2B1A10), offset: Offset(0, 18), blurRadius: 40),
+  ];
+
   @override
   Widget build(BuildContext context) {
+    final (title, body) = _splitText(text);
+    return TweenAnimationBuilder<double>(
+      key: ValueKey('$name$n'),
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 350),
+      curve: const Cubic(.2, .8, .3, 1),
+      builder: (_, t, c) => Opacity(
+        opacity: t.clamp(0.0, 1.0),
+        child: Transform.translate(
+          offset: Offset(0, 12 * (1 - t)),
+          child: Transform.scale(scale: .96 + .04 * t, child: c),
+        ),
+      ),
+      child: isFinish ? _final(title, body) : _card(title, body),
+    );
+  }
+
+  Widget _card(String title, String? body) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 12, 12, 6),
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
       decoration: BoxDecoration(
-        color: const Color(0xFF1E1225),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFF4A259).withOpacity(0.7)),
+        color: _ttPaper,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: _ttLine),
+        boxShadow: _shadow,
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          // 위: 진행 단계 + 그만하기 (다음 버튼과 멀리 떨어뜨려 잘못 누르지 않게)
-          Row(
-            children: [
-              Text(progress, style: TextStyle(color: Colors.white.withOpacity(0.35), fontSize: 11)),
-              const Spacer(),
-              if (onStop != null)
-                GestureDetector(
-                  onTap: onStop,
-                  behavior: HitTestBehavior.opaque,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(8, 0, 4, 6),
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      Text('그만하기',
-                          style: TextStyle(color: Colors.white.withOpacity(0.45), fontSize: 11)),
-                      const SizedBox(width: 2),
-                      Icon(Icons.close, size: 14, color: Colors.white.withOpacity(0.45)),
-                    ]),
-                  ),
+          Row(children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('$name · $n / $total',
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: _ttAccent)),
+                const SizedBox(height: 4),
+                _ttBar(n, total),
+              ]),
+            ),
+            if (onStop != null) ...[
+              const SizedBox(width: 10),
+              GestureDetector(
+                onTap: onStop,
+                child: Container(
+                  height: 30,
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(color: const Color(0xFFEADBC4), borderRadius: BorderRadius.circular(10)),
+                  child: const Text('건너뛰기',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _ttMuted)),
                 ),
+              ),
             ],
+          ]),
+          const SizedBox(height: 14),
+          Text(title,
+              style: const TextStyle(
+                  fontSize: 19, fontWeight: FontWeight.w900, letterSpacing: -.4, height: 1.4, color: _ttInk)),
+          if (body != null) ...[
+            const SizedBox(height: 10),
+            Text(body,
+                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500, height: 1.55, color: _ttSub)),
+          ],
+          const SizedBox(height: 10),
+          if (nextLabel == null)
+            Row(children: [
+              const Text('👆 ', style: TextStyle(fontSize: 13)),
+              const Expanded(
+                child: Text('강조된 곳을 눌러보세요',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _ttAccent)),
+              ),
+              if (onPrev != null) _ttGhost('‹ 이전', onPrev!),
+            ])
+          else
+            Row(children: [
+              if (onPrev != null) _ttGhost('‹ 이전', onPrev!),
+              Expanded(child: _ttButton('$nextLabel ›', nextEnabled ? onNext : null)),
+            ]),
+        ],
+      ),
+    );
+  }
+
+  Widget _final(String title, String? body) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
+      decoration: BoxDecoration(
+        color: _ttPaper,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: _ttLine),
+        boxShadow: _shadow,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Center(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: const Color(0xFFE3EFCF),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFF5F8A30)),
+              ),
+              child: Text('✓ $name 완료',
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF5F8A30))),
+            ),
           ),
-          const SizedBox(height: 2),
-          Text(text, style: const TextStyle(color: Colors.white, fontSize: 14, height: 1.45)),
-          const SizedBox(height: 4),
-          Row(
-            children: [
-              if (onPrev != null)
-                TextButton(
-                  onPressed: onPrev,
-                  style: TextButton.styleFrom(padding: const EdgeInsets.only(right: 8)),
-                  child: Text('‹ 이전',
-                      style: TextStyle(color: Colors.white.withOpacity(0.5), fontSize: 13)),
-                ),
-              const Spacer(),
-              if (altLabel != null)
-                TextButton(
-                  onPressed: onAlt,
-                  child: Text(altLabel!,
-                      style: TextStyle(color: Colors.white.withOpacity(0.5), fontSize: 13)),
-                ),
-              if (nextLabel != null)
-                TextButton(
-                  onPressed: nextEnabled ? onNext : null,
-                  child: Text(nextLabel!,
-                      style: TextStyle(
-                          color: nextEnabled
-                              ? const Color(0xFFF4A259)
-                              : Colors.white.withOpacity(0.25),
-                          fontWeight: FontWeight.bold)),
-                ),
-            ],
-          ),
+          const SizedBox(height: 12),
+          Text(title,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                  fontSize: 22, fontWeight: FontWeight.w900, letterSpacing: -.4, height: 1.4, color: _ttInk)),
+          if (body != null) ...[
+            const SizedBox(height: 8),
+            Text(body,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500, height: 1.55, color: _ttSub)),
+          ],
+          const SizedBox(height: 14),
+          Row(children: [
+            Expanded(child: _ttBar(n, total)),
+            const SizedBox(width: 10),
+            Text('$n / $total',
+                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: _ttMuted)),
+          ]),
+          const SizedBox(height: 16),
+          _ttButton(nextLabel ?? '좋아요', onNext, height: 54, size: 17),
+          if (altLabel != null) ...[
+            const SizedBox(height: 6),
+            _ttGhost(altLabel!, onAlt),
+          ],
         ],
       ),
     );

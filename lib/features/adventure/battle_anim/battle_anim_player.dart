@@ -48,6 +48,14 @@ class BattleAnimController {
 
   /// 맞은 뒤 지난 시간(ms). 없으면 -1
   double get impactAge => _impactAge;
+
+  /// 멈춤 동안 무대가 좌우로 아주 살짝 떨림 (멈춘 게 아니라 "쾅" 막힌 느낌). 무대 좌표 px
+  Offset get stopShake {
+    if (_stop <= 0) return Offset.zero;
+    final step = (_stop / 15).floor(); // 15ms마다 방향 바뀜
+    final m = 4.0 * _power * (_stop / 45).clamp(.4, 1.0);
+    return Offset(step.isEven ? m : -m, step % 3 == 0 ? m * .4 : -m * .3);
+  }
   double get impactAt => _impactAt;
   double get impactPower => _power;
   int get impactSeed => _seed;
@@ -109,7 +117,7 @@ class BattleAnimController {
     if (_impactAt >= 0 && before < _impactAt && _t >= _impactAt) {
       _t = _impactAt;
       _impactAge = 0;
-      _stop = 60 + 40 * (_power - 1);
+      _stop = 45 + 30 * (_power - 1); // 필살기(1.7배)면 약 66ms
       _seed++;
     }
     if (_deathT >= 0) _deathT += dt;
@@ -219,6 +227,7 @@ class _BattleAnimStageState extends State<BattleAnimStage> with SingleTickerProv
         impactAt: c != null && c.view != BattleAnimController.idleView ? c.impactAt : -1,
         impactPower: c?.impactPower ?? 1,
         impactSeed: c?.impactSeed ?? 0,
+        stopShake: c?.stopShake ?? Offset.zero,
         paintEdgeFlash: widget.edgeFlash,
       ),
       size: Size.infinite,
@@ -241,6 +250,7 @@ class BattleAnimPainter extends CustomPainter {
   final double impactPower;
   final int impactSeed;
   final bool paintEdgeFlash;
+  final Offset stopShake;
 
   BattleAnimPainter({
     required this.config,
@@ -255,6 +265,7 @@ class BattleAnimPainter extends CustomPainter {
     this.impactPower = 1,
     this.impactSeed = 0,
     this.paintEdgeFlash = true,
+    this.stopShake = Offset.zero,
   });
 
   @override
@@ -270,6 +281,7 @@ class BattleAnimPainter extends CustomPainter {
     canvas.save();
     canvas.translate((size.width - W * k) / 2, (size.height - H * k) / 2);
     canvas.scale(k);
+    canvas.translate(stopShake.dx, stopShake.dy);
 
     // 흔들림
     double sx = 0, sy = 0;

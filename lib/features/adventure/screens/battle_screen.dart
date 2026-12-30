@@ -10,6 +10,7 @@ import '../battle_anim/battle_anim_config.dart';
 import '../battle_anim/battle_anim_player.dart';
 import '../provider/adventure_provider.dart';
 import '../widgets/battle_board.dart';
+import '../widgets/battle_popups.dart';
 import '../../../data/models/adventure_model.dart';
 import '../../../data/models/battle_model.dart';
 import '../../../core/widgets/n2.dart';
@@ -78,9 +79,15 @@ class _BattleScreenState extends State<BattleScreen>
   ]).animate(
       CurvedAnimation(parent: _playerShakeCtrl, curve: Curves.easeInOut));
   late final AnimationController _playerFlashCtrl = _ctrl(200);
-  late final AnimationController _boomCtrl = _ctrl(650); // 불길이 터짐
+  late final AnimationController _boomCtrl =
+      _ctrl(1400); // 불기둥이 솟음 (시안 hh-beam)
   late final AnimationController _flipCtrl = _ctrl(520); // 판 뒤집기
   late final AnimationController _hopCtrl = _ctrl(600); // 캐릭터가 폴짝
+  late final AnimationController _pieceHitCtrl =
+      _ctrl(1100); // 판 위 내 말이 맞음 (시안 knock)
+  late final AnimationController _boardShakeCtrl =
+      _ctrl(600); // 판 흔들림 (시안 shakeS·shakeL)
+  bool _bigShake = false;
   late final AnimationController _bigTextCtrl = _ctrl(1400); // "회피!" 같은 큰 글자
   // 시안 연출 (2026-12-29)
   late final AnimationController _bobCtrl = _ctrl(1800)
@@ -183,6 +190,8 @@ class _BattleScreenState extends State<BattleScreen>
     _boomCtrl.dispose();
     _flipCtrl.dispose();
     _hopCtrl.dispose();
+    _pieceHitCtrl.dispose();
+    _boardShakeCtrl.dispose();
     _bigTextCtrl.dispose();
     _bobCtrl.dispose();
     _cardInCtrl.dispose();
@@ -417,6 +426,11 @@ class _BattleScreenState extends State<BattleScreen>
     setState(() => _message = '${_battle.monsterName} 스킬!');
     if (!await _wait(700)) return;
     _boomCtrl.forward(from: 0);
+    // 피하면 판이 살짝, 맞으면 크게 흔들림 + 내 말이 튕김 (시안 holyhabit_board_skill)
+    _bigShake = !e.dodged && e.damage > 0;
+    _boardShakeCtrl.duration = Duration(milliseconds: _bigShake ? 600 : 300);
+    _boardShakeCtrl.forward(from: 0);
+    if (_bigShake) _pieceHitCtrl.forward(from: 0);
     if (e.dodged) {
       setState(() {
         _dodged = true;
@@ -579,71 +593,12 @@ class _BattleScreenState extends State<BattleScreen>
     if (mounted) Navigator.pop(context);
   }
 
-  Future<void> _showResultDialog(BattleConfirmResult result) async {
-    await showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => AlertDialog(
-        title: Text(
-            result.isWin ? '🎉 승리!' : (_isTimeoutLose ? '⏱ 시간 초과' : '💀 패배'),
-            style: TextStyle(
-                color: result.isWin ? Colors.amber : Colors.red,
-                fontWeight: FontWeight.bold)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (result.isWin) ...[
-              _rewardRow('✨ 경험치', '+${result.expGained} EXP'),
-              _rewardRow('💰 골드', '+${result.goldGained} G'),
-              if (result.levelsGained > 0)
-                _rewardRow('⬆️ 레벨업', '${result.levelsGained}번!',
-                    highlight: true),
-              if (result.hasDroppedCharacter)
-                _rewardRow('🎁 캐릭터 획득', result.droppedCharacterName!,
-                    highlight: true),
-            ] else
-              Text(
-                  _isTimeoutLose
-                      ? '50턴 안에 쓰러뜨리지 못했어요.\n공격력을 더 키워서 도전하세요!'
-                      : '다음엔 더 강해져서 도전하세요!',
-                  style: const TextStyle(color: Colors.grey)),
-            if (result.materialGained > 0)
-              _rewardRow('🌿 흔한 재료', '+${result.materialGained}'),
-            if (result.pieceGained != null)
-              _rewardRow('💎 조각', '${result.pieceGained} +1', highlight: true),
-            if (result.openedStage != null)
-              _rewardRow('🔓 새 스테이지', '${result.openedStage} 열림!',
-                  highlight: true),
-            const SizedBox(height: 12),
-            const Divider(),
-            Text('현재 Lv.${result.newLevel}',
-                style:
-                    const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-            const SizedBox(height: 6),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: LinearProgressIndicator(
-                value: (result.newExp / result.requiredExp).clamp(0.0, 1.0),
-                minHeight: 8,
-                backgroundColor: Colors.grey.withOpacity(0.2),
-                valueColor: const AlwaysStoppedAnimation(Colors.deepPurple),
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text('${result.newExp} / ${result.requiredExp} EXP',
-                style: const TextStyle(fontSize: 11, color: Colors.grey)),
-          ],
-        ),
-        actions: [
-          FilledButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('확인'),
-          ),
-        ],
-      ),
-    );
-  }
+  Future<void> _showResultDialog(BattleConfirmResult result) =>
+      showBattleResultDialog(context,
+          result: result,
+          monsterName: _battle.monsterName,
+          turns: _battle.turn,
+          timeout: _isTimeoutLose);
 
   // 레벨업 팝업 (임시 디자인, N2 색. 2026-12-08)
   // "공격 37 → 40 (+3)" — 레벨업 전 값은 서버 prevAtk 등 (예전 서버면 새 값만)
@@ -856,45 +811,11 @@ class _BattleScreenState extends State<BattleScreen>
     );
   }
 
-  Widget _rewardRow(String label, String value, {bool highlight = false}) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(label, style: const TextStyle(fontSize: 14)),
-          Text(value,
-              style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                  color: highlight ? Colors.amber : Colors.deepPurple)),
-        ],
-      ),
-    );
-  }
-
   // 서버 턴 상한(50턴)에 걸려 패배 — 내 체력이 남아 있는데 패배인 경우
   bool get _isTimeoutLose => _battle.status == 'LOSE' && _battle.playerHp > 0;
 
   Future<void> _askLeave() async {
-    final leave = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('모험 중단'),
-        content: const Text('지금 나가면 이 모험은 끝나고\n보상을 받을 수 없습니다.\n나가시겠습니까?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('계속하기'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
-            child: const Text('나가기'),
-          ),
-        ],
-      ),
-    );
+    final leave = await showLeaveBattleDialog(context);
     if (leave != true || !mounted) return;
     if (!_isPreview) {
       // 직접 나가면 서버에서 배틀 포기 처리 (튕긴 경우만 다음에 이어서 하기)
@@ -1802,26 +1723,44 @@ class _BattleScreenState extends State<BattleScreen>
           alignment: Alignment.center,
           children: [
             AnimatedBuilder(
-              animation: Listenable.merge([_boomCtrl, _flipCtrl, _hopCtrl]),
-              builder: (_, __) => Transform.scale(
-                scaleY:
-                    math.max(.02, math.cos(math.pi * _flipCtrl.value).abs()),
-                child: BattleMap(
-                  battle: _battle,
-                  row: _row,
-                  col: _col,
-                  guard: _guard,
-                  danger: _danger,
-                  cards: _phase == _Phase.picking || _phase == _Phase.failed
-                      ? _cards
-                      : const [],
-                  face: face,
-                  cell: cell,
-                  hop: _hopCtrl.value,
-                  boom: _boomCtrl.isAnimating ? _boomCtrl.value : 0,
-                  dodged: _dodged,
-                  zone: _zone,
-                  dangerIsZone: _action == 'ZONE',
+              animation: Listenable.merge([
+                _boomCtrl,
+                _flipCtrl,
+                _hopCtrl,
+                _pieceHitCtrl,
+                _boardShakeCtrl,
+                if (_danger.isNotEmpty) _bobCtrl, // 예고 칸 깜빡임
+              ]),
+              builder: (_, __) => Transform(
+                alignment: Alignment.center,
+                transform: battleBoardShake(
+                    _boardShakeCtrl.isAnimating ? _boardShakeCtrl.value : 0,
+                    _bigShake),
+                child: Transform.scale(
+                  scaleY:
+                      math.max(.02, math.cos(math.pi * _flipCtrl.value).abs()),
+                  child: BattleMap(
+                    battle: _battle,
+                    row: _row,
+                    col: _col,
+                    guard: _guard,
+                    danger: _danger,
+                    cards: _phase == _Phase.picking || _phase == _Phase.failed
+                        ? _cards
+                        : const [],
+                    face: face,
+                    cell: cell,
+                    hop: _hopCtrl.value,
+                    hit: _pieceHitCtrl.isAnimating ? _pieceHitCtrl.value : 0,
+                    boom: _boomCtrl.isAnimating ? _boomCtrl.value : 0,
+                    dodged: _dodged,
+                    // 0.5초마다 깜빡 (시안 hh-tgt·hh-warnrow)
+                    pulse: math
+                        .pow(math.sin(math.pi * _bobCtrl.value * 3.6), 2)
+                        .toDouble(),
+                    zone: _zone,
+                    dangerIsZone: _action == 'ZONE',
+                  ),
                 ),
               ),
             ),

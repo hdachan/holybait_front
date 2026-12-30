@@ -51,6 +51,8 @@ class BattleMap extends StatelessWidget {
   final double cell;
   final List<BattleCell> zone; // 남아 있는 독 장판 (초록)
   final bool dangerIsZone; // 예고된 칸이 독 장판 (불 대신 초록)
+  final double pulse; // 0~1 예고 칸·줄 깜빡임
+  final double hit; // 0 = 없음, 0~1 = 내 말이 스킬에 맞음 (1.1초)
 
   const BattleMap({
     super.key,
@@ -67,6 +69,8 @@ class BattleMap extends StatelessWidget {
     this.dodged = false,
     this.zone = const [],
     this.dangerIsZone = false,
+    this.pulse = 0,
+    this.hit = 0,
   });
 
   static const labelWidth = 44.0;
@@ -96,7 +100,10 @@ class BattleMap extends StatelessWidget {
           ),
           border: Border.all(color: N2.line),
           boxShadow: const [
-            BoxShadow(color: Color(0x402B1A10), offset: Offset(0, 26), blurRadius: 24),
+            BoxShadow(
+                color: Color(0x402B1A10),
+                offset: Offset(0, 26),
+                blurRadius: 24),
             BoxShadow(color: N2.line, offset: Offset(0, 15)),
             BoxShadow(color: _wood, offset: Offset(0, 14)),
           ],
@@ -145,10 +152,15 @@ class BattleMap extends StatelessWidget {
   }
 
   Widget _rowLabel(int r) {
-    final now = r == row;
+    final warn = boom == 0 && !dangerIsZone && danger.any((d) => d.$1 == r);
+    final now = r == row || warn;
     return Container(
       decoration: BoxDecoration(
-        color: now ? N2.ink : Colors.transparent,
+        color: warn
+            ? _fireLine.withValues(alpha: 1 - .55 * pulse)
+            : now
+                ? N2.ink
+                : Colors.transparent,
         borderRadius: BorderRadius.circular(10),
       ),
       child: FittedBox(
@@ -158,15 +170,22 @@ class BattleMap extends StatelessWidget {
           children: [
             Text(battleRowName(r, battle.rows),
                 style: TextStyle(
-                    fontSize: 11, fontWeight: FontWeight.w700, color: now ? N2.cream : _labelInk)),
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: now ? N2.cream : _labelInk)),
             Row(mainAxisSize: MainAxisSize.min, children: [
-              Image.asset('assets/images/n2/icon_sword.png', width: 13, height: 13),
+              Image.asset('assets/images/n2/icon_sword.png',
+                  width: 13, height: 13),
               const SizedBox(width: 1),
               Text('${battleRowDamage(battle, r)}',
                   style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w800,
-                      color: now ? N2.orangeLight : N2.ink)),
+                      color: warn
+                          ? N2.cream
+                          : now
+                              ? N2.orangeLight
+                              : N2.ink)),
             ]),
           ],
         ),
@@ -182,22 +201,48 @@ class BattleMap extends StatelessWidget {
     final safe = me && dodged;
     final numbers = [
       for (var i = 0; i < cards.length; i++)
-        if (cards[i].type == BattleCardType.move && cards[i].row == r && cards[i].col == c) i + 1
+        if (cards[i].type == BattleCardType.move &&
+            cards[i].row == r &&
+            cards[i].col == c)
+          i + 1
     ].join('·');
 
     final BoxDecoration deco;
     if (safe) {
-      deco = _tile(const LinearGradient(colors: [Color(0xFFD8EEBE), Color(0xFFBFE09A)]),
-          N2.green, const Color(0xFF6E9A3A), 2);
+      deco = _tile(
+          const LinearGradient(colors: [Color(0xFFD8EEBE), Color(0xFFBFE09A)]),
+          N2.green,
+          const Color(0xFF6E9A3A),
+          2);
+    } else if (fireHot && boom > 0) {
+      deco = BoxDecoration(
+        color: const Color(0xFF4A3220),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFF2B1A10), width: 2),
+        boxShadow: const [
+          BoxShadow(color: Color(0xCCFFAA3C), blurRadius: 18),
+          BoxShadow(color: N2.line, offset: Offset(0, 8)),
+          BoxShadow(color: Color(0xFF2B1A10), offset: Offset(0, 7)),
+        ],
+      );
     } else if (fireHot) {
       deco = BoxDecoration(
         borderRadius: BorderRadius.circular(12),
-        gradient: const RadialGradient(
-          center: Alignment(0, .24),
-          colors: [Color(0xFFF6B48A), Color(0xFFF2A07A), Color(0xFFE9876A)],
-          stops: [0, .35, .75],
+        gradient: RadialGradient(
+          center: const Alignment(0, .24),
+          colors: [
+            Color.lerp(
+                const Color(0xFFF6B48A), const Color(0xFFEE8E78), pulse)!,
+            Color.lerp(
+                const Color(0xFFF2A07A), const Color(0xFFE47A62), pulse)!,
+            Color.lerp(
+                const Color(0xFFE9876A), const Color(0xFFD9624C), pulse)!,
+          ],
+          stops: const [0, .35, .75],
         ),
-        border: Border.all(color: _fireLine, width: 2),
+        border: Border.all(
+            color: Color.lerp(_fireLine, const Color(0xFFA8281B), pulse)!,
+            width: 2),
         boxShadow: const [
           BoxShadow(color: Color(0x8CE8603A), blurRadius: 14),
           BoxShadow(color: N2.line, offset: Offset(0, 8)),
@@ -205,8 +250,11 @@ class BattleMap extends StatelessWidget {
         ],
       );
     } else if (poisonCell) {
-      deco = _tile(const LinearGradient(colors: [Color(0xFFDDF0D0), Color(0xFFC2E3AE)]), _poison,
-          const Color(0xFF5E8F4A), 2);
+      deco = _tile(
+          const LinearGradient(colors: [Color(0xFFDDF0D0), Color(0xFFC2E3AE)]),
+          _poison,
+          const Color(0xFF5E8F4A),
+          2);
     } else if (me) {
       deco = _tile(
           const LinearGradient(
@@ -233,7 +281,7 @@ class BattleMap extends StatelessWidget {
       clipBehavior: Clip.none,
       children: [
         Positioned.fill(child: DecoratedBox(decoration: deco)),
-        if (fireHot && !me) ...[
+        if (fireHot && !me && boom == 0) ...[
           // 그을음 자국 (시안 hh-fire-scorch)
           Positioned(
             left: cell * .05,
@@ -243,7 +291,11 @@ class BattleMap extends StatelessWidget {
             child: const DecoratedBox(
               decoration: BoxDecoration(
                 gradient: RadialGradient(
-                  colors: [Color(0x8C5A1E0A), Color(0x405A1E0A), Color(0x005A1E0A)],
+                  colors: [
+                    Color(0x8C5A1E0A),
+                    Color(0x405A1E0A),
+                    Color(0x005A1E0A)
+                  ],
                   stops: [0, .55, .75],
                 ),
               ),
@@ -262,25 +314,52 @@ class BattleMap extends StatelessWidget {
           Positioned(
             right: 3,
             top: 3,
-            child: Icon(Icons.bubble_chart_rounded, size: cell * (me ? .32 : .5), color: _poison),
+            child: Icon(Icons.bubble_chart_rounded,
+                size: cell * (me ? .32 : .5), color: _poison),
           ),
-        if (fireHot && boom > 0)
+        if (fireHot && boom > 0) ...[
+          // 칸이 달아오름 (시안 hh-heat)
           Positioned.fill(
             child: Opacity(
-              opacity: (1 - boom).clamp(0.0, 1.0),
-              child: Transform.scale(
-                scale: .5 + boom * .9,
-                child: const DecoratedBox(
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: RadialGradient(
-                        colors: [Color(0xFFFFF1B8), Color(0xFFFFA63D), Color(0x00E4572E)],
-                        stops: [.1, .6, 1]),
+              opacity:
+                  _keys(boom, const [0, .12, .7, 1], const [0, 1, .85, .15]),
+              child: const DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.all(Radius.circular(10)),
+                  gradient: RadialGradient(
+                    colors: [
+                      Color(0xFFFFFBE6),
+                      Color(0xFFFFD27A),
+                      Color(0xFFF3AC51),
+                      Color(0xFFE8603A)
+                    ],
+                    stops: [0, .35, .65, 1],
                   ),
+                  boxShadow: [
+                    BoxShadow(
+                        color: Color(0xD9FFAA3C),
+                        blurRadius: 16,
+                        spreadRadius: 4)
+                  ],
                 ),
               ),
             ),
           ),
+          // 원통형 불기둥 (시안 hh-beam, 판 위에 서서 위로 솟음)
+          Positioned(
+            left: -cell * .2,
+            right: -cell * .2,
+            bottom: -2,
+            height: cell * 164 / 60,
+            child: IgnorePointer(
+              child: Opacity(
+                opacity:
+                    _keys(boom, const [0, .08, .62, 1], const [0, 1, 1, 0]),
+                child: CustomPaint(painter: _PillarPainter(boom)),
+              ),
+            ),
+          ),
+        ],
         if (fireHot && boom == 0)
           Positioned(
             right: -6,
@@ -293,11 +372,16 @@ class BattleMap extends StatelessWidget {
                 color: _fireLine,
                 borderRadius: BorderRadius.circular(9),
                 border: Border.all(color: const Color(0xFFFFF6E8), width: 1.5),
-                boxShadow: const [BoxShadow(color: Color(0x595A3A20), offset: Offset(0, 2))],
+                boxShadow: const [
+                  BoxShadow(color: Color(0x595A3A20), offset: Offset(0, 2))
+                ],
               ),
               child: const Text('1턴',
                   style: TextStyle(
-                      fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFFFFF6E8), height: 1.1)),
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFFFFF6E8),
+                      height: 1.1)),
             ),
           ),
         if (numbers.isNotEmpty)
@@ -313,14 +397,19 @@ class BattleMap extends StatelessWidget {
               ),
               child: Text(numbers,
                   style: const TextStyle(
-                      color: Colors.white, fontSize: 12, fontWeight: FontWeight.w900, height: 1.2)),
+                      color: Colors.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w900,
+                      height: 1.2)),
             ),
           ),
       ],
     );
   }
 
-  static BoxDecoration _tile(Gradient g, Color line, Color side, double width) => BoxDecoration(
+  static BoxDecoration _tile(
+          Gradient g, Color line, Color side, double width) =>
+      BoxDecoration(
         borderRadius: BorderRadius.circular(12),
         gradient: g,
         border: Border.all(color: line, width: width),
@@ -354,56 +443,368 @@ class BattleMap extends StatelessWidget {
           child: Transform(
             alignment: Alignment.bottomCenter,
             transform: _standUp(),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Container(
-                      width: size,
-                      height: size,
-                      clipBehavior: Clip.antiAlias,
-                      alignment: Alignment.bottomCenter,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: const Color(0xFFFFF6E6),
-                        border: Border.all(color: N2.line, width: 2),
-                        boxShadow: const [BoxShadow(color: Color(0x595A3A20), offset: Offset(0, 3))],
+            child: Transform(
+              alignment: Alignment.bottomCenter,
+              transform: _knock(),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Container(
+                        width: size,
+                        height: size,
+                        clipBehavior: Clip.antiAlias,
+                        alignment: Alignment.bottomCenter,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: const Color(0xFFFFF6E6),
+                          border: Border.all(color: N2.line, width: 2),
+                          boxShadow: const [
+                            BoxShadow(
+                                color: Color(0x595A3A20), offset: Offset(0, 3))
+                          ],
+                        ),
+                        child: hit > 0
+                            ? Stack(fit: StackFit.expand, children: [
+                                face,
+                                // 하얗게 번쩍 + 붉게 탐 (시안 hurtL·burn)
+                                ColoredBox(
+                                    color: Colors.white.withValues(
+                                        alpha: _keys(
+                                            hit,
+                                            const [0, .07, .2, .33, .45, 1],
+                                            const [0, .75, .05, .55, 0, 0]))),
+                                Opacity(
+                                  opacity: _keys(hit, const [0, .2, .7, 1],
+                                      const [0, 1, 1, 0]),
+                                  child: const DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      gradient: RadialGradient(
+                                        center: Alignment(0, .4),
+                                        colors: [
+                                          Color(0x00E8481E),
+                                          Color(0x8CE8481E)
+                                        ],
+                                        stops: [.2, 1],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ])
+                            : face,
                       ),
-                      child: face,
-                    ),
-                    if (guard)
-                      Positioned(
-                        right: -8,
-                        bottom: -4,
-                        child: Icon(Icons.shield_rounded,
-                            size: size * .48,
-                            color: const Color(0xFF7FB2DE),
-                            shadows: const [Shadow(color: N2.line, blurRadius: 2)]),
+                      if (hit > 0 && hit < .6)
+                        Positioned.fill(
+                          child: IgnorePointer(
+                            child: OverflowBox(
+                              maxWidth: size * 2.6,
+                              maxHeight: size * 2.6,
+                              child: CustomPaint(
+                                size: Size.square(size * 2.6),
+                                painter: _HitBurstPainter(hit / .6, size),
+                              ),
+                            ),
+                          ),
+                        ),
+                      if (guard)
+                        Positioned(
+                          right: -8,
+                          bottom: -4,
+                          child: Icon(Icons.shield_rounded,
+                              size: size * .48,
+                              color: const Color(0xFF7FB2DE),
+                              shadows: const [
+                                Shadow(color: N2.line, blurRadius: 2)
+                              ]),
+                        ),
+                    ],
+                  ),
+                  Container(
+                    width: cell * .17,
+                    height: cell * .17,
+                    margin: const EdgeInsets.only(top: 0),
+                    decoration: const BoxDecoration(
+                      color: _wood,
+                      border: Border(
+                        left: BorderSide(color: N2.line),
+                        right: BorderSide(color: N2.line),
+                        bottom: BorderSide(color: N2.line),
                       ),
-                  ],
-                ),
-                Container(
-                  width: cell * .17,
-                  height: cell * .17,
-                  margin: const EdgeInsets.only(top: 0),
-                  decoration: const BoxDecoration(
-                    color: _wood,
-                    border: Border(
-                      left: BorderSide(color: N2.line),
-                      right: BorderSide(color: N2.line),
-                      bottom: BorderSide(color: N2.line),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
       ],
     );
   }
+
+  // 스킬에 맞아 튕김 (시안 knock 0.9초, 칸 60px 기준 값을 칸 크기에 맞춤)
+  Matrix4 _knock() {
+    if (hit <= 0) return Matrix4.identity();
+    final k = math.min(1.0, hit * 1100 / 900);
+    const at = [0.0, .12, .28, .40, .52, .64, .76, 1.0];
+    final u = cell / 60;
+    final tx = _keys(k, at, const [0, 0, 0, 0, -4, 4, -2, 0]) * u;
+    final ty = _keys(k, at, const [0, -22, 0, -6, 0, 0, 0, 0]) * u;
+    final rot =
+        _keys(k, at, const [0, -14, 6, -6, 4, -3, 0, 0]) * math.pi / 180;
+    final sx = _keys(k, at, const [1, 1.05, 1.18, .95, 1, 1, 1, 1]);
+    final sy = _keys(k, at, const [1, 1.05, .8, 1.06, 1, 1, 1, 1]);
+    return Matrix4.identity()
+      ..translate(tx, ty)
+      ..rotateZ(rot)
+      ..scale(sx, sy);
+  }
+}
+
+/// 판 흔들림 (시안 shakeS 0.3초 = 피함 / shakeL 0.6초 = 맞음), t 0~1
+Matrix4 battleBoardShake(double t, bool big) {
+  if (t <= 0 || t >= 1) return Matrix4.identity();
+  final List<double> at, x, y, r;
+  if (big) {
+    at = const [0, .10, .25, .40, .55, .70, .85, 1];
+    x = const [0, -11, 10, -8, 6, -4, 2, 0];
+    y = const [0, 4, -5, 3, -2, 1, 0, 0];
+    r = const [0, -1, 1, 0, 0, 0, 0, 0];
+  } else {
+    at = const [0, .25, .5, .75, 1];
+    x = const [0, -3, 3, -2, 0];
+    y = const [0, 1, -1, 0, 0];
+    r = const [0, 0, 0, 0, 0];
+  }
+  return Matrix4.identity()
+    ..translate(_lin(t, at, x), _lin(t, at, y))
+    ..rotateZ(_lin(t, at, r) * math.pi / 180);
+}
+
+double _lin(double t, List<double> at, List<double> v) {
+  for (var i = 1; i < at.length; i++) {
+    if (t <= at[i])
+      return v[i - 1] +
+          (v[i] - v[i - 1]) * (t - at[i - 1]) / (at[i] - at[i - 1]);
+  }
+  return v.last;
+}
+
+/// 맞을 때 별 모양 + 하얀 고리 (시안 hstar 0.5초 · ring 0.6초)
+class _HitBurstPainter extends CustomPainter {
+  final double t; // 0~1 (0.6초)
+  final double head; // 얼굴 동그라미 지름
+  _HitBurstPainter(this.t, this.head);
+
+  static const _star = [
+    38.0,
+    2,
+    46,
+    26,
+    70,
+    14,
+    54,
+    34,
+    74,
+    44,
+    50,
+    46,
+    56,
+    72,
+    38,
+    54,
+    20,
+    72,
+    26,
+    46,
+    2,
+    44,
+    22,
+    34,
+    6,
+    14,
+    30,
+    26
+  ];
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    final u = head / 54; // 시안 얼굴 54px 기준
+    canvas.drawCircle(
+      c,
+      30 * u * (.2 + 1.8 * t),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 4 * u
+        ..color =
+            const Color(0xFFFFF6E8).withValues(alpha: (1 - t).clamp(0.0, 1.0)),
+    );
+    final s = t * .6 / .5;
+    if (s >= 1) return;
+    final sc = _keys(s, const [0, .3, 1], const [0, 1.2, 1.3]);
+    final op = _keys(s, const [0, .3, 1], const [1, 1, 0]);
+    final rot = _keys(s, const [0, .3, 1], const [0, 15, 30]) * math.pi / 180;
+    final path = Path()..moveTo(_star[0] - 38, _star[1] - 38);
+    for (var i = 2; i < _star.length; i += 2) {
+      path.lineTo(_star[i] - 38, _star[i + 1] - 38);
+    }
+    path.close();
+    canvas.save();
+    canvas.translate(c.dx, c.dy);
+    canvas.rotate(rot);
+    canvas.scale(sc * 68 / 76 * u);
+    canvas.drawPath(
+        path, Paint()..color = const Color(0xFFFFF6E8).withValues(alpha: op));
+    canvas.drawPath(
+        path,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 4
+          ..strokeJoin = StrokeJoin.round
+          ..color = _fireLine.withValues(alpha: op));
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_HitBurstPainter old) => old.t != t;
+}
+
+/// 키프레임 사이를 부드럽게 (시안 cubic-bezier 대신 easeOut)
+double _keys(double t, List<double> at, List<double> v) {
+  if (t <= at.first) return v.first;
+  for (var i = 1; i < at.length; i++) {
+    if (t <= at[i]) {
+      final k = Curves.easeOut.transform((t - at[i - 1]) / (at[i] - at[i - 1]));
+      return v[i - 1] + (v[i] - v[i - 1]) * k;
+    }
+  }
+  return v.last;
+}
+
+/// 원통형 불기둥 (holyhabit_hit_effect.zip hit_effect_cylinder.html, viewBox 80×164 그대로)
+class _PillarPainter extends CustomPainter {
+  final double t; // 0~1 (1.4초)
+  _PillarPainter(this.t);
+
+  static const _ms = 1400.0;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final sy = _keys(t, const [0, .22, .34, .46, .62, 1],
+        const [.38, 1.04, .95, 1.02, .98, 1]);
+    canvas.save();
+    canvas.translate(0, size.height);
+    canvas.scale(1, sy);
+    canvas.translate(0, -size.height);
+    canvas.scale(size.width / 80, size.height / 164);
+
+    const c = Offset(40, 134.5);
+    // 바닥 빛
+    canvas.drawOval(
+      Rect.fromCenter(center: c, width: 75, height: 69),
+      Paint()
+        ..shader = const RadialGradient(
+          colors: [Color(0xFFFFFBE6), Color(0xFFFFD27A), Color(0x00E8603A)],
+          stops: [0, .45, 1],
+        ).createShader(Rect.fromCenter(center: c, width: 75, height: 69)),
+    );
+    canvas.drawOval(Rect.fromCenter(center: c, width: 59, height: 57),
+        Paint()..color = const Color(0x8C8C2A14));
+
+    // 기둥 몸통 (위로 갈수록 투명)
+    const layer = Rect.fromLTWH(0, -20, 80, 204);
+    canvas.saveLayer(layer, Paint());
+    final body = Path()
+      ..moveTo(10.5, 0)
+      ..lineTo(10.5, 134.5)
+      ..arcTo(Rect.fromCenter(center: c, width: 59, height: 57), math.pi,
+          -math.pi, false)
+      ..lineTo(69.5, 0)
+      ..close();
+    canvas.drawPath(
+      body,
+      Paint()
+        ..shader = const LinearGradient(
+          colors: [
+            Color(0xEBA8281B),
+            Color(0xEBE0552E),
+            Color(0xEBFFC56A),
+            Color(0xEBFFF1C2),
+            Color(0xEBF08A3C),
+            Color(0xEBA8281B),
+          ],
+          stops: [0, .18, .42, .55, .75, 1],
+        ).createShader(const Rect.fromLTRB(10.5, 0, 69.5, 163)),
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+          const Rect.fromLTWH(34, 6, 12, 134.5), const Radius.circular(6)),
+      Paint()
+        ..color = const Color(0xFFFFFBE6)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.2),
+    );
+    final side = Paint()
+      ..color = const Color(0xFF7A2210)
+      ..strokeWidth = 2;
+    canvas.drawLine(const Offset(10.5, 134.5), const Offset(10.5, 0), side);
+    canvas.drawLine(const Offset(69.5, 134.5), const Offset(69.5, 0), side);
+    // 위로 올라가는 고리 2개 (0.7초마다, 두 번째는 0.35초 늦게)
+    final now = t * _ms;
+    for (final (delay, color, w, a) in [
+      (0.0, const Color(0xFFFFF6E8), 2.0, .9),
+      (350.0, const Color(0xFFFFE59A), 1.5, 1.0),
+    ]) {
+      if (now < delay) continue;
+      final p = ((now - delay) % 700) / 700;
+      final op = (p < .15 ? p / .15 : 1 - (p - .15) / .85) * a;
+      canvas.drawOval(
+        Rect.fromCenter(
+            center: c.translate(0, -130 * p), width: 59, height: 57),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = w
+          ..color = color.withValues(alpha: op.clamp(0.0, 1.0)),
+      );
+    }
+    canvas.drawRect(
+      layer,
+      Paint()
+        ..blendMode = BlendMode.dstIn
+        ..shader = const LinearGradient(
+          begin: Alignment.bottomCenter,
+          end: Alignment.topCenter,
+          colors: [Colors.white, Color(0xE6FFFFFF), Color(0x00FFFFFF)],
+          stops: [0, .55, 1],
+        ).createShader(const Rect.fromLTRB(0, 0, 80, 163)),
+    );
+    canvas.restore();
+
+    // 바닥 테두리
+    canvas.drawArc(
+        Rect.fromCenter(center: c, width: 59, height: 57),
+        math.pi,
+        -math.pi,
+        false,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2
+          ..color = const Color(0xFF7A2210));
+    canvas.drawArc(
+        Rect.fromCenter(center: const Offset(40, 133.5), width: 55, height: 53),
+        math.pi,
+        -math.pi,
+        false,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.5
+          ..color = const Color(0xCCFFF1C2));
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_PillarPainter old) => old.t != t;
 }
 
 // 나무 판 세로 결 (시안 46px 마다 한 줄)
@@ -442,8 +843,9 @@ class _Embers extends StatefulWidget {
 }
 
 class _EmbersState extends State<_Embers> with SingleTickerProviderStateMixin {
-  late final AnimationController _c =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 1200))..repeat();
+  late final AnimationController _c = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 1200))
+    ..repeat();
 
   @override
   void dispose() {
@@ -463,7 +865,9 @@ class _EmbersState extends State<_Embers> with SingleTickerProviderStateMixin {
         child: Opacity(
           opacity: a.clamp(0.0, 1.0),
           child: Container(
-              width: size, height: size, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+              width: size,
+              height: size,
+              decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
         ),
       );
     }
@@ -488,9 +892,11 @@ class _StandingFlame extends StatefulWidget {
   State<_StandingFlame> createState() => _StandingFlameState();
 }
 
-class _StandingFlameState extends State<_StandingFlame> with SingleTickerProviderStateMixin {
-  late final AnimationController _c =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 600))..repeat();
+class _StandingFlameState extends State<_StandingFlame>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 600))
+    ..repeat();
 
   @override
   void dispose() {
@@ -518,7 +924,8 @@ class _StandingFlameState extends State<_StandingFlame> with SingleTickerProvide
           imageFilter: ui.ImageFilter.blur(sigmaX: 4, sigmaY: 4),
           child: SvgPicture.string(_fireSvg,
               fit: BoxFit.fill,
-              colorFilter: const ColorFilter.mode(Color(0xD9FFAA3C), BlendMode.srcIn)),
+              colorFilter:
+                  const ColorFilter.mode(Color(0xD9FFAA3C), BlendMode.srcIn)),
         ),
         SvgPicture.string(_fireSvg, fit: BoxFit.fill),
       ]),
@@ -567,21 +974,35 @@ class BattleCardTile extends StatelessWidget {
         final dr = card.row! - row, dc = card.col! - col;
         final side = dc < 0 ? '왼쪽' : (dc > 0 ? '오른쪽' : '');
         final fb = dr < 0 ? '앞' : (dr > 0 ? '뒤' : '');
-        final name = side.isEmpty ? '$fb으로'.replaceFirst('뒤으로', '뒤로') : '$side $fb'.trim();
+        final name = side.isEmpty
+            ? '$fb으로'.replaceFirst('뒤으로', '뒤로')
+            : '$side $fb'.trim();
         final into = danger.contains((card.row!, card.col!));
-        final where = '${battleRowName(card.row!, battle.rows)} · ${battleRowDamage(battle, card.row!)} 데미지';
+        final where =
+            '${battleRowName(card.row!, battle.rows)} · ${battleRowDamage(battle, card.row!)} 데미지';
         return (
           '이동',
           _blue,
           Transform.rotate(
             angle: math.atan2(dc.toDouble(), -dr.toDouble()),
-            child: Icon(Icons.arrow_upward_rounded, color: _blue, size: iconSize),
+            child:
+                Icon(Icons.arrow_upward_rounded, color: _blue, size: iconSize),
           ),
           name,
-          danger.isEmpty ? where : (into ? '$where\n${dangerIsZone ? '독 칸이에요!' : '불 칸이에요!'}' : '$where\n안전해요'),
+          danger.isEmpty
+              ? where
+              : (into
+                  ? '$where\n${dangerIsZone ? '독 칸이에요!' : '불 칸이에요!'}'
+                  : '$where\n안전해요'),
         );
       case BattleCardType.attack:
-        return ('공격', _fireLine, _img('assets/images/n2/icon_sword.png', iconSize), '공격', '지금 자리에서\n$here 데미지');
+        return (
+          '공격',
+          _fireLine,
+          _img('assets/images/n2/icon_sword.png', iconSize),
+          '공격',
+          '지금 자리에서\n$here 데미지'
+        );
       case BattleCardType.doubleAttack:
         return (
           '더블어택',
@@ -591,7 +1012,9 @@ class BattleCardTile extends StatelessWidget {
             height: iconSize,
             child: Stack(children: [
               _img('assets/images/n2/icon_sword.png', iconSize),
-              Positioned(left: iconSize * .3, child: _img('assets/images/n2/icon_sword.png', iconSize)),
+              Positioned(
+                  left: iconSize * .3,
+                  child: _img('assets/images/n2/icon_sword.png', iconSize)),
             ]),
           ),
           '더블어택',
@@ -601,12 +1024,19 @@ class BattleCardTile extends StatelessWidget {
         return (
           '방패',
           const Color(0xFF5E93C4),
-          Icon(Icons.shield_rounded, color: const Color(0xFF5E93C4), size: iconSize),
+          Icon(Icons.shield_rounded,
+              color: const Color(0xFF5E93C4), size: iconSize),
           '방패',
           '다음 공격을\n${battle.playerDef} 막아요'
         );
       case BattleCardType.heal:
-        return ('회복', N2.green, _img('assets/images/n2/heart.png', iconSize), '회복', '체력을 채우고\n독도 풀어요');
+        return (
+          '회복',
+          N2.green,
+          _img('assets/images/n2/heart.png', iconSize),
+          '회복',
+          '체력을 채우고\n독도 풀어요'
+        );
     }
   }
 
@@ -634,8 +1064,11 @@ class BattleCardTile extends StatelessWidget {
                 end: Alignment.bottomCenter,
                 colors: [Color(0xFFFFF6E6), N2.cream],
                 stops: [0, .55]),
-        border: Border.all(color: picked ? N2.orange : N2.line, width: picked || win ? 3 : 2),
-        boxShadow: picked ? const [BoxShadow(color: Color(0x99F3AC51), blurRadius: 14)] : null,
+        border: Border.all(
+            color: picked ? N2.orange : N2.line, width: picked || win ? 3 : 2),
+        boxShadow: picked
+            ? const [BoxShadow(color: Color(0x99F3AC51), blurRadius: 14)]
+            : null,
       ),
       child: Column(
         children: [
@@ -644,12 +1077,17 @@ class BattleCardTile extends StatelessWidget {
             padding: EdgeInsets.symmetric(horizontal: 7 * s),
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: Color.alphaBlend(tagColor.withValues(alpha: .14), const Color(0xFFFFF8EC)),
+              color: Color.alphaBlend(
+                  tagColor.withValues(alpha: .14), const Color(0xFFFFF8EC)),
               borderRadius: BorderRadius.circular(9 * s),
               border: Border.all(color: tagColor),
             ),
             child: Text(tag,
-                style: TextStyle(fontSize: 10 * s, fontWeight: FontWeight.w800, color: tagColor, height: 1.1)),
+                style: TextStyle(
+                    fontSize: 10 * s,
+                    fontWeight: FontWeight.w800,
+                    color: tagColor,
+                    height: 1.1)),
           ),
           SizedBox(height: 5 * s),
           Container(
@@ -667,7 +1105,11 @@ class BattleCardTile extends StatelessWidget {
           FittedBox(
             fit: BoxFit.scaleDown,
             child: Text(name,
-                style: TextStyle(fontSize: 14 * s, fontWeight: FontWeight.w800, color: N2.ink, height: 1.2)),
+                style: TextStyle(
+                    fontSize: 14 * s,
+                    fontWeight: FontWeight.w800,
+                    color: N2.ink,
+                    height: 1.2)),
           ),
           SizedBox(height: 3 * s),
           Expanded(
@@ -698,7 +1140,8 @@ class BattleCardTile extends StatelessWidget {
             top: 6 * s,
             height: h,
             child: DecoratedBox(
-              decoration: BoxDecoration(color: _wood, borderRadius: BorderRadius.circular(14 * s)),
+              decoration: BoxDecoration(
+                  color: _wood, borderRadius: BorderRadius.circular(14 * s)),
             ),
           ),
           Positioned(left: 0, top: 0, child: face),
@@ -717,7 +1160,10 @@ class BattleCardTile extends StatelessWidget {
                 ),
                 child: Text('${index + 1}',
                     style: TextStyle(
-                        color: Colors.white, fontSize: 13 * s, fontWeight: FontWeight.w900, height: 1)),
+                        color: Colors.white,
+                        fontSize: 13 * s,
+                        fontWeight: FontWeight.w900,
+                        height: 1)),
               ),
             ),
         ],
@@ -730,7 +1176,8 @@ class BattleCardTile extends StatelessWidget {
           ? tile
           : PressBounce(
               style: PressStyles.reward,
-              child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: onTap, child: tile),
+              child: GestureDetector(
+                  behavior: HitTestBehavior.opaque, onTap: onTap, child: tile),
             ),
     );
   }

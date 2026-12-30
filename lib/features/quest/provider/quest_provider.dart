@@ -48,13 +48,11 @@ class QuestProvider extends ChangeNotifier {
   int get claimedCount => quests.where((q) => q.isClaimed).length;
   int get totalCount => quests.length;
   bool get hasClaimableInCurrent => quests.any((q) => q.isCompleted);
-  bool get allClaimed =>
-      quests.isNotEmpty && quests.every((q) => q.isClaimed);
+  bool get allClaimed => quests.isNotEmpty && quests.every((q) => q.isClaimed);
 
   // ── 전체 타입 통틀어 완료된 퀘스트가 하나라도 있는지 (배지용) ──
-  bool get hasClaimable => _questsByType.values
-      .expand((list) => list)
-      .any((q) => q.isCompleted);
+  bool get hasClaimable =>
+      _questsByType.values.expand((list) => list).any((q) => q.isCompleted);
 
   // 특정 타입만 완료 여부 확인하고 싶을 때
   bool hasClaimableFor(String type) =>
@@ -101,14 +99,16 @@ class QuestProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<QuestClaimResult?> claimReward(int questId, {String type = 'tutorial'}) async {
+  Future<QuestClaimResult?> claimReward(int questId,
+      {String type = 'tutorial'}) async {
     try {
       final result = await _repository.claimReward(questId);
       await loadQuests(type: type); // 현재 목록 갱신
       return result;
     } catch (e) {
-      _error = '보상 수령에 실패했습니다.';
-      notifyListeners();
+      // 서버에서는 받아졌는데 응답만 실패했을 수 있어서 목록을 다시 불러옴
+      await loadQuests(type: type);
+      await refreshAllBadges();
       return null;
     }
   }

@@ -8,6 +8,7 @@ import '../../../data/models/routine_model.dart';
 import '../../../data/models/workout_model.dart';
 import '../../../data/repositories/routine_repository.dart';
 import '../../currency/provider/currency_provider.dart';
+import '../../quest/provider/quest_provider.dart';
 import '../../workout_result/streak_provider.dart';
 import '../save_fx/save_fx_controller.dart';
 import '../../tutorial/routine_tutorial.dart';
@@ -468,6 +469,8 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
 
     if (savedAny) Analytics.workoutSaved(widget.exercises.length, totalGranted);
     if (!mounted) return false;
+    // 운동 퀘스트(따라하기 포함)가 끝났으면 바로 빨간 점
+    if (savedAny) context.read<QuestProvider>().refreshAllBadges();
     setState(() {
       _isSaving = false;
       if (!hasError) _markAllSaved();

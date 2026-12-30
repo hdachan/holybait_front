@@ -113,6 +113,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               // ── 계정 ──
               _SectionHeader(title: '계정'),
               _Card(children: [
+                // 게스트는 프로필(닉네임) 수정 없음 — 구글을 연결하면 구글 이름으로 바뀜
+                if (!auth.isGuest)
                 _ActionTile(
                   icon: Icons.person_outline,
                   label: '프로필 수정',

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../core/widgets/reorder_proxy.dart';
 import 'package:provider/provider.dart';
 import '../provider/routine_provider.dart';
+import '../../quest/provider/quest_provider.dart';
 import '../../../data/models/routine_model.dart';
 import '../../../core/widgets/n2.dart';
 import '../../../core/widgets/press_bounce.dart';
@@ -177,6 +178,8 @@ class _RoutineFormScreenState extends State<RoutineFormScreen> {
       if (success && provider.routines.isNotEmpty) {
         RoutineTutorial.instance.event('routine_created', id: provider.routines.first.id);
       }
+      // '루틴 만들기' 같은 퀘스트가 끝났으면 바로 빨간 점
+      if (success && mounted) context.read<QuestProvider>().refreshAllBadges();
     }
     if (success && mounted) Navigator.pop(context);
   }
@@ -518,6 +521,9 @@ class _RoutineFormScreenState extends State<RoutineFormScreen> {
                           if (success && provider.routines.isNotEmpty) {
                             RoutineTutorial.instance.event('routine_created',
                                 id: provider.routines.first.id);
+                          }
+                          if (success && context.mounted) {
+                            context.read<QuestProvider>().refreshAllBadges();
                           }
                         }
                         if (success && context.mounted) Navigator.pop(context);
