@@ -14,6 +14,7 @@ import '../widgets/battle_popups.dart';
 import '../../../data/models/adventure_model.dart';
 import '../../../data/models/battle_model.dart';
 import '../../../core/widgets/n2.dart';
+import '../../../core/widgets/helm_loader.dart';
 import '../../currency/provider/currency_provider.dart';
 import '../../quest/provider/quest_provider.dart';
 
@@ -158,24 +159,21 @@ class _BattleScreenState extends State<BattleScreen>
           ? Future.value(<ui.Image>[])
           : BattleAnimImages.loadAll(
               BattleAnimAsset.effectPaths(e.key, e.frames));
-      final frames = await Future.wait([
-        monster == null
-            ? Future.value(<ui.Image>[])
-            : BattleAnimImages.loadAll(BattleAnimAsset.monsterPaths(monster.key,
-                frames: monster.frames)),
-        effect(slash),
-        effect(claw),
-      ]);
+      // 몬스터 12장을 먼저 읽어서 바로 보여 주고, 이펙트 20장은 그 뒤에 (2026-12-31)
+      // 전에는 34장을 다 읽어야 몬스터가 나와서 늦게 떴음. 이펙트는 배틀 시작 전(0.7초 기다림)에 다 읽음
+      final monsterFrames = monster == null
+          ? <ui.Image>[]
+          : await BattleAnimImages.loadAll(
+              BattleAnimAsset.monsterPaths(monster.key, frames: monster.frames));
       if (!mounted) return;
       setState(() {
         _animConfig = config;
-        _animFrames = {
-          'monster': frames[0],
-          'slash': frames[1],
-          'claw': frames[2]
-        };
+        _animFrames = {'monster': monsterFrames, 'slash': const [], 'claw': const []};
         _animLoading = false;
       });
+      final fx = await Future.wait([effect(slash), effect(claw)]);
+      if (!mounted) return;
+      setState(() => _animFrames = {'monster': monsterFrames, 'slash': fx[0], 'claw': fx[1]});
     } catch (_) {
       // 설정을 못 읽으면 연출 없이 진행 (몬스터는 👾로 표시)
       if (mounted) setState(() => _animLoading = false);
@@ -1133,7 +1131,7 @@ class _BattleScreenState extends State<BattleScreen>
                 ),
               )
             else if (_animLoading)
-              const CircularProgressIndicator(color: N2.ink)
+              const HelmLoader(size: 56) // 0.4초 안에 그림을 다 읽으면 안 보임
             else
               const Text('👾', style: TextStyle(fontSize: 90)),
             if (showTop && _phase != _Phase.finished)

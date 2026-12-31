@@ -3,7 +3,7 @@
 class ItemModel {
   final int id;
   final String type;
-  final String itemKey; // EFFECT면 assets/images/effects/{itemKey}
+  final String itemKey; // EFFECT면 assets/images/effects/{itemKey} (webp, 2026-12-31)
   final String name;
   final String? description;
   final int? priceKrw; // null = 판매 안 함

@@ -120,7 +120,7 @@ class BattleAnimAsset {
 
   /// 이펙트 그림 경로
   static List<String> effectPaths(String key, int frames) =>
-      List.generate(frames, (i) => 'assets/images/effects/$key/${key}_${_two(i + 1)}.png');
+      List.generate(frames, (i) => 'assets/images/effects/$key/${key}_${_two(i + 1)}.webp');
 }
 
 /// 장면 하나 (대기 / 내 공격 / 몬스터 공격)

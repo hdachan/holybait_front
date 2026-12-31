@@ -27,6 +27,9 @@ class _PlanetDetailScreenState extends State<PlanetDetailScreen> {
   // 아직 안 깬 첫 스테이지를 골라 둠 (다 깼으면 마지막)
   late int _sel = _firstStage(widget.planet);
 
+  // 탐험하기를 누른 뒤 서버가 배틀을 만드는 동안 (버튼에 "출발 준비 중" + 다시 못 누름, 2026-12-31)
+  bool _starting = false;
+
   static int _firstStage(PlanetModel p) {
     final stages = p.stages;
     final i = stages.indexWhere((s) => s.unlocked && !s.cleared);
@@ -168,6 +171,7 @@ class _PlanetDetailScreenState extends State<PlanetDetailScreen> {
       button: s.cleared ? '다시 탐험하기' : '탐험하기',
       level: s.maxLevel,
       coin: s.shoeCoinCost,
+      busy: _starting,
       onGo: () => _onStageTap(s, currency),
     );
   }
@@ -181,6 +185,7 @@ class _PlanetDetailScreenState extends State<PlanetDetailScreen> {
     int? level,
     int? coin,
     VoidCallback? onGo,
+    bool busy = false,
   }) {
     final (tagText, tagBg, tagFg) = switch (tag) {
       _Tag.done => ('✓ 깸', const Color(0xFFE3EFCF), const Color(0xFF49711D)),
@@ -214,9 +219,19 @@ class _PlanetDetailScreenState extends State<PlanetDetailScreen> {
               border: Border.all(color: N2.line),
               boxShadow: const [BoxShadow(color: Color(0x595A3A20), offset: Offset(0, 2))],
             ),
-      child: Text(button,
-          style: TextStyle(
-              fontSize: 15, fontWeight: FontWeight.w900, color: onGo == null ? const Color(0xFFA08A6E) : N2.ink)),
+      child: busy
+          ? const Row(mainAxisSize: MainAxisSize.min, children: [
+              SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2.4, color: N2.ink)),
+              SizedBox(width: 8),
+              Text('출발 준비 중…',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: N2.ink)),
+            ])
+          : Text(button,
+              style: TextStyle(
+                  fontSize: 15, fontWeight: FontWeight.w900, color: onGo == null ? const Color(0xFFA08A6E) : N2.ink)),
     );
     return Container(
       margin: EdgeInsets.fromLTRB(14, 0, 14, 16),
@@ -266,12 +281,13 @@ class _PlanetDetailScreenState extends State<PlanetDetailScreen> {
           ]),
         ),
         const SizedBox(width: 12),
-        onGo == null ? go : PressBounce(style: PressStyles.wood, child: GestureDetector(onTap: onGo, child: go)),
+        onGo == null || busy ? go : PressBounce(style: PressStyles.wood, child: GestureDetector(onTap: onGo, child: go)),
       ]),
     );
   }
 
   void _onStageTap(PlanetStageModel stage, CurrencyProvider currency) async {
+    if (_starting) return;
     if (currency.shoeCoin < stage.shoeCoinCost) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text('신발코인이 부족합니다. (보유: ${currency.shoeCoin}개)'),
@@ -338,7 +354,9 @@ class _PlanetDetailScreenState extends State<PlanetDetailScreen> {
     if (confirm != true || !mounted) return;
 
     final provider = context.read<AdventureProvider>();
+    setState(() => _starting = true);
     final result = await provider.startBattle(stage.id);
+    if (mounted) setState(() => _starting = false);
 
     if (result == null) {
       if (mounted) {

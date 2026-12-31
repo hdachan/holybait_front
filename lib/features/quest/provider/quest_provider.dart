@@ -99,11 +99,36 @@ class QuestProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  void _markClaimed(String type, int questId) {
+    QuestModel claimed(QuestModel q) => q.questId != questId
+        ? q
+        : QuestModel(
+            questId: q.questId,
+            title: q.title,
+            description: q.description,
+            actionType: q.actionType,
+            progress: q.progress,
+            targetCount: q.targetCount,
+            status: 'claimed',
+            rewardGold: q.rewardGold,
+            rewardExp: q.rewardExp,
+            rewardShoeCoin: q.rewardShoeCoin,
+            rewardItemName: q.rewardItemName,
+            rewardItemCount: q.rewardItemCount);
+    final list = _questsByType[type];
+    if (list != null) _questsByType[type] = [for (final q in list) claimed(q)];
+    if (_currentType == type) quests = [for (final q in quests) claimed(q)];
+    notifyListeners();
+  }
+
   Future<QuestClaimResult?> claimReward(int questId,
       {String type = 'tutorial'}) async {
     try {
       final result = await _repository.claimReward(questId);
-      await loadQuests(type: type); // 현재 목록 갱신
+      // 받기가 끝나면 바로 "받음"으로 바꾸고 안내를 띄움. 목록 다시 불러오기는 뒤에서 (2026-12-31)
+      // 전에는 목록(운동 퀘스트는 서버가 기록을 다시 셈)까지 기다린 뒤에야 "받았어요!"가 떴음
+      _markClaimed(type, questId);
+      loadQuests(type: type); // 기다리지 않음 → 끝나면 서버 값으로 다시 맞춰짐
       return result;
     } catch (e) {
       // 서버에서는 받아졌는데 응답만 실패했을 수 있어서 목록을 다시 불러옴
