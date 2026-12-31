@@ -5,6 +5,7 @@ import '../../../core/widgets/n2.dart';
 import '../../../data/models/holly_model.dart';
 import '../provider/holly_provider.dart';
 import '../widgets/body_consent_dialog.dart';
+import '../../../core/widgets/max_width.dart';
 
 /// 홀리 (내 운동 친구) — 시안 holyhabit_focus_holly / holly, 2026-12-13 서버 연결
 /// - 대화: 생성 AI 없이 서버에 정해 둔 단어로만 알아들음. 드롭세트 버튼, 무게 기준, 키·몸무게만 (사용자 결정)
@@ -32,7 +33,7 @@ class _HollyScreenState extends State<HollyScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: N2.bg,
-      body: SafeArea(
+      body: MaxSafeArea(
         child: Column(
           children: [
             Padding(

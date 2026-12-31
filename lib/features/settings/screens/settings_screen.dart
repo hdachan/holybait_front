@@ -13,6 +13,7 @@ import '../../../core/push/push_service.dart';
 import '../../../core/widgets/n2.dart';
 import '../../../core/view_mode/view_mode_provider.dart';
 import '../../main/provider/main_provider.dart';
+import '../../../core/widgets/max_width.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -74,7 +75,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     return ColoredBox(
       color: N2.bg,
-      child: SafeArea(
+      child: MaxSafeArea(
         bottom: false,
         child: ListView(
             padding: const EdgeInsets.fromLTRB(18, 18, 18, 24),
@@ -748,7 +749,15 @@ class _ModeOption extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            AspectRatio(aspectRatio: 1.6, child: preview),
+            // 칸이 좁으면(아주 작은 폰) 그림이 넘치지 않게 120×75 크기로 그려서 줄여 넣음
+            AspectRatio(
+              aspectRatio: 1.6,
+              child: LayoutBuilder(
+                builder: (_, box) => box.maxHeight < 75
+                    ? FittedBox(child: SizedBox(width: 120, height: 75, child: preview))
+                    : preview,
+              ),
+            ),
             const SizedBox(height: 10),
             Row(children: [
               Expanded(

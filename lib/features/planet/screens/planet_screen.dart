@@ -8,6 +8,7 @@ import '../../currency/provider/currency_provider.dart';
 import '../../../core/widgets/n2.dart';
 import '../../../core/widgets/visible_frame_timer.dart';
 import '../../../core/widgets/press_bounce.dart';
+import '../../../core/widgets/max_width.dart';
 
 /// 모험 (2026-12-06 시안 N2): 밝은 배경, 행성 뒤 분홍 빛·고리·꽃잎, 나무 이름판, 주황 탐험하기
 class PlanetScreen extends StatefulWidget {
@@ -59,7 +60,7 @@ class _PlanetScreenState extends State<PlanetScreen> {
 
     return DecoratedBox(
       decoration: const BoxDecoration(gradient: N2.radialBg),
-      child: SafeArea(
+      child: MaxSafeArea(
         bottom: false,
         child: Column(
           children: [

@@ -8,6 +8,7 @@ import '../../../data/models/routine_model.dart';
 import '../../auth/provider/auth_provider.dart';
 import '../../../core/widgets/press_bounce.dart';
 import '../../../core/widgets/n2.dart';
+import '../../../core/widgets/max_width.dart';
 import '../../tutorial/routine_tutorial.dart';
 import '../../workout_result/streak_provider.dart';
 import '../../workout_result/workout_result_screen.dart';
@@ -52,7 +53,8 @@ class _HomeScreenState extends State<HomeScreen> {
       color: N2.bg,
       child: SafeArea(
         bottom: false,
-        child: Column(
+        child: MaxWidth(
+          child: Column(
           children: [
             const N2Header(leading: _StreakChip()),
             Expanded(
@@ -87,6 +89,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
             ),
           ],
+          ),
         ),
       ),
     );
@@ -138,13 +141,18 @@ class _HollyPanel extends StatelessWidget {
               children: [
                 const Padding(
                   padding: EdgeInsets.only(right: 96),
-                  child: Text('막히면 홀리에게',
-                      maxLines: 1,
-                      style: TextStyle(
-                          fontSize: 26,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -0.6,
-                          color: N2.ink)),
+                  // 폭이 좁으면(아주 작은 폰) 잘리지 않고 칸에 맞게 작아짐
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text('막히면 홀리에게',
+                        maxLines: 1,
+                        style: TextStyle(
+                            fontSize: 26,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.6,
+                            color: N2.ink)),
+                  ),
                 ),
                 const SizedBox(height: 18),
                 PressBounce(

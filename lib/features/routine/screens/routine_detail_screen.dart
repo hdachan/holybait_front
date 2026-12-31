@@ -12,6 +12,7 @@ import '../../../core/widgets/press_bounce.dart';
 import '../../../core/widgets/focus_ui.dart';
 import '../../../core/view_mode/view_mode_provider.dart';
 import '../../holly/provider/holly_provider.dart';
+import '../../../core/widgets/max_width.dart';
 
 class RoutineDetailScreen extends StatefulWidget {
   final RoutineModel routine;
@@ -20,6 +21,9 @@ class RoutineDetailScreen extends StatefulWidget {
   @override
   State<RoutineDetailScreen> createState() => _RoutineDetailScreenState();
 }
+
+const _editGuideStyle =
+    TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: N2.inkSub);
 
 class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
   final _tutorial = RoutineTutorial.instance;
@@ -304,7 +308,7 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
       },
       child: Scaffold(
         backgroundColor: N2.bg,
-        body: SafeArea(
+        body: MaxSafeArea(
           bottom: false,
           child: Column(
             children: [
@@ -383,7 +387,7 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
       },
       child: Scaffold(
         backgroundColor: F.bg,
-        body: Column(
+        body: MaxColumn(
           children: [
             FocusHeader(
               title: widget.routine.name,
@@ -875,13 +879,14 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
                 children: [
                   Icon(Icons.info_outline_rounded, size: 14, color: N2.inkSub),
                   SizedBox(width: 6),
+                  // 좁은 폰(320·344)은 안내 하나씩 통째로 다음 줄로 (단어 중간에서 안 끊기게, 2026-12-31)
                   Expanded(
-                    child: Text(
-                      '← 스와이프 삭제 · ○ 탭 후 슈퍼세트 묶기 · ≡ 드래그 순서변경',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                          fontSize: 11, fontWeight: FontWeight.w500, color: N2.inkSub),
+                    child: Wrap(
+                      children: [
+                        Text('← 스와이프 삭제 · ', style: _editGuideStyle),
+                        Text('○ 탭 후 슈퍼세트 묶기 · ', style: _editGuideStyle),
+                        Text('≡ 드래그 순서변경', style: _editGuideStyle),
+                      ],
                     ),
                   ),
                 ],

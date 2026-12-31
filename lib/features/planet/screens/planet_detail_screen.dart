@@ -1,14 +1,20 @@
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../../core/widgets/n2.dart';
+import '../../../core/widgets/press_bounce.dart';
 import '../../../data/models/planet_model.dart';
 import '../../adventure/provider/adventure_provider.dart';
 import '../../adventure/screens/battle_screen.dart';
 import '../../adventure/widgets/pending_battle_dialog.dart';
 import '../../currency/provider/currency_provider.dart';
 import '../provider/planet_provider.dart';
-import '../../../core/widgets/press_bounce.dart';
+import '../widgets/roulette_dialog.dart';
+import '../widgets/stage_map.dart';
+import '../../../core/widgets/max_width.dart';
 
+/// 행성 안 스테이지 = 점 지형 지도 (시안 holyhabit_map_consent.zip, 2026-12-30)
+/// 핀 = 스테이지(개수 자동) + 맨 끝 룰렛(기획 중이라 잠김). 보스는 아직 없음
 class PlanetDetailScreen extends StatefulWidget {
   final PlanetModel planet;
   const PlanetDetailScreen({super.key, required this.planet});
@@ -18,20 +24,13 @@ class PlanetDetailScreen extends StatefulWidget {
 }
 
 class _PlanetDetailScreenState extends State<PlanetDetailScreen> {
-  // 아직 안 깬 첫 스테이지부터 보여 줌 (다 깼으면 마지막)
-  late int _currentPage = _firstPage();
-  late final PageController _pageController = PageController(initialPage: _currentPage);
+  // 아직 안 깬 첫 스테이지를 골라 둠 (다 깼으면 마지막)
+  late int _sel = _firstStage(widget.planet);
 
-  int _firstPage() {
-    final stages = widget.planet.stages;
+  static int _firstStage(PlanetModel p) {
+    final stages = p.stages;
     final i = stages.indexWhere((s) => s.unlocked && !s.cleared);
     return i >= 0 ? i : (stages.isEmpty ? 0 : stages.length - 1);
-  }
-
-  @override
-  void dispose() {
-    _pageController.dispose();
-    super.dispose();
   }
 
   @override
@@ -46,80 +45,229 @@ class _PlanetDetailScreenState extends State<PlanetDetailScreen> {
     });
   }
 
+  /// 지도 아래 카드 자리 (카드가 이보다 조금 커도 지도 아래쪽 빈 곳에 겹칠 뿐)
+  static const double _cardSpace = 170;
+
+  static MapPinState _stateOf(PlanetStageModel s) =>
+      !s.unlocked ? MapPinState.lock : (s.cleared ? MapPinState.done : MapPinState.now);
+
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<AdventureProvider>();
     final currency = context.watch<CurrencyProvider>();
-    final characterLevel = provider.activeCharacter?.level ?? 1;
+    final planets = context.watch<PlanetProvider>().planets;
     // 배틀을 마치면 목록을 다시 불러오므로 항상 최신 행성을 씀
-    final planet = context.watch<PlanetProvider>().planets.firstWhere(
-        (p) => p.id == widget.planet.id,
-        orElse: () => widget.planet);
+    final planet = planets.firstWhere((p) => p.id == widget.planet.id, orElse: () => widget.planet);
+    final index = planets.indexWhere((p) => p.id == planet.id);
+    final stages = planet.stages;
+    final cleared = stages.where((s) => s.cleared).length;
+    final pins = [
+      for (final s in stages)
+        MapPin(
+          label: s.label,
+          selectedLabel: s.unlocked && s.monsterName != null ? '${s.label} · ${s.monsterName}' : null,
+          state: _stateOf(s),
+        ),
+      MapPin(label: '룰렛 · $cleared/${stages.length}', state: MapPinState.lock, wheel: true),
+    ];
+    final sel = _sel.clamp(0, pins.length - 1);
 
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: const Color(0xFF160d1f),
-        elevation: 0,
-        iconTheme: const IconThemeData(color: Colors.white),
-        title: Text(widget.planet.name,
-            style: const TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 18,
-                color: Colors.white)),
-        centerTitle: true,
-      ),
-      backgroundColor: Colors.black,
-      extendBodyBehindAppBar: true,
-      body: provider.isLoading
-          ? const Center(
-          child: CircularProgressIndicator(color: Color(0xFFF4A259)))
-          : planet.stages.isEmpty
-          ? const Center(
-          child: Text('탐험 구역이 없습니다.',
-              style: TextStyle(color: Colors.white54)))
-          : Stack(
-        children: [
-          PageView.builder(
-            controller: _pageController,
-            physics: const PageScrollPhysics(),
-            itemCount: planet.stages.length,
-            onPageChanged: (i) =>
-                setState(() => _currentPage = i),
-            itemBuilder: (_, i) {
-              final stage = planet.stages[i];
-              return _StagePage(
-                stage: stage,
-                characterLevel: characterLevel,
-                canAfford: currency.shoeCoin >= stage.shoeCoinCost,
-                onTap: () => _onStageTap(stage, currency),
-              );
-            },
-          ),
-          Positioned(
-            bottom: 40,
-            left: 0,
-            right: 0,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: List.generate(planet.stages.length, (i) {
-                final isActive = i == _currentPage;
-                return AnimatedContainer(
-                  duration: const Duration(milliseconds: 300),
-                  margin: const EdgeInsets.symmetric(horizontal: 4),
-                  width: isActive ? 20 : 8,
-                  height: 8,
-                  decoration: BoxDecoration(
-                    color: isActive
-                        ? const Color(0xFFF4A259)
-                        : Colors.white.withOpacity(0.3),
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                );
-              }),
+      backgroundColor: N2.bg,
+      body: MaxSafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 16, 18, 0),
+              child: Row(children: [
+                const N2BackButton(),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(planet.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: N2.ink)),
+                ),
+                const N2CurrencyRow(),
+              ]),
             ),
-          ),
-        ],
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 14, 18, 0),
+              child: Row(children: [
+                Text('구역 ${index >= 0 ? index + 1 : 1}',
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF9A7A5A))),
+                const SizedBox(width: 8),
+                Container(width: 60, height: 1, color: const Color(0xFFD9C7A8)),
+                const SizedBox(width: 8),
+                Text('$cleared / ${stages.length} 클리어',
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFFE8603A))),
+                const SizedBox(width: 8),
+                // 폭이 좁으면(아주 작은 폰) 넘치지 않고 작아짐
+                const Expanded(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Text('챕터 근처를 눌러 보세요',
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF9A7A5A))),
+                  ),
+                ),
+              ]),
+            ),
+            // 아래 카드는 지도 위에 겹쳐 둠 → 카드 높이가 바뀌어도(룰렛 ↔ 스테이지) 지도 크기·자리는 그대로
+            Expanded(
+              child: provider.isLoading && stages.isEmpty
+                  ? const Center(child: CircularProgressIndicator(color: N2.orange))
+                  : stages.isEmpty
+                      ? const Center(
+                          child: Text('탐험 구역이 없습니다.', style: TextStyle(color: N2.inkSub, fontWeight: FontWeight.w600)))
+                      : Stack(children: [
+                          Positioned.fill(
+                            bottom: _cardSpace,
+                            child: StageMap(
+                              key: ValueKey('map${planet.id}-${stages.length}'),
+                              pins: pins,
+                              selected: sel,
+                              wheelDone: cleared / stages.length,
+                              onSelect: (i) => setState(() => _sel = i),
+                            ),
+                          ),
+                          Positioned(
+                            left: 0,
+                            right: 0,
+                            bottom: 0,
+                            child: sel >= stages.length
+                                ? _card(
+                                    code: '룰렛',
+                                    tag: _Tag.lock,
+                                    name: '구역 룰렛',
+                                    desc: '기획 중이에요. 테스트로 무제한 돌려 볼 수 있어요',
+                                    button: '테스트로 돌려 보기',
+                                    onGo: () => showRouletteDialog(context))
+                                : _stageCard(stages[sel], currency),
+                          ),
+                        ]),
+            ),
+          ],
+        ),
       ),
+    );
+  }
+
+  Widget _stageCard(PlanetStageModel s, CurrencyProvider currency) {
+    if (!s.unlocked) {
+      return _card(code: s.label, tag: _Tag.lock, name: '???', desc: '앞 스테이지를 깨면 열려요', button: '잠겨 있어요');
+    }
+    final name = s.monsterName ?? s.name;
+    final desc = s.description.trim().isNotEmpty ? s.description : '$name${_josa(name)} 기다리고 있어요';
+    return _card(
+      code: s.label,
+      tag: s.cleared ? _Tag.done : _Tag.now,
+      name: name,
+      desc: desc,
+      button: s.cleared ? '다시 탐험하기' : '탐험하기',
+      level: s.maxLevel,
+      coin: s.shoeCoinCost,
+      onGo: () => _onStageTap(s, currency),
+    );
+  }
+
+  Widget _card({
+    required String code,
+    required _Tag tag,
+    required String name,
+    required String desc,
+    required String button,
+    int? level,
+    int? coin,
+    VoidCallback? onGo,
+  }) {
+    final (tagText, tagBg, tagFg) = switch (tag) {
+      _Tag.done => ('✓ 깸', const Color(0xFFE3EFCF), const Color(0xFF49711D)),
+      _Tag.now => ('도전 가능', const Color(0xFFFDE8C5), const Color(0xFFB5701F)),
+      _Tag.lock => ('잠김', const Color(0xFFEADBC4), const Color(0xFF8C7458)),
+    };
+    Widget chip(Widget child, {Color bg = Colors.white, Color? border}) => Container(
+          height: 24,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.circular(12),
+            border: border == null ? null : Border.all(color: border),
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [child]),
+        );
+    const chipText = TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: N2.ink);
+    final go = Container(
+      height: 50,
+      padding: const EdgeInsets.symmetric(horizontal: 18),
+      alignment: Alignment.center,
+      decoration: onGo == null
+          ? BoxDecoration(
+              color: const Color(0xFFEADBC4),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: const Color(0xFFCDB89A)),
+            )
+          : BoxDecoration(
+              gradient: N2.orangeGradient,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: N2.line),
+              boxShadow: const [BoxShadow(color: Color(0x595A3A20), offset: Offset(0, 2))],
+            ),
+      child: Text(button,
+          style: TextStyle(
+              fontSize: 15, fontWeight: FontWeight.w900, color: onGo == null ? const Color(0xFFA08A6E) : N2.ink)),
+    );
+    return Container(
+      margin: EdgeInsets.fromLTRB(14, 0, 14, 16),
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+      decoration: BoxDecoration(
+        gradient: N2.creamGradient,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: N2.line),
+        boxShadow: const [BoxShadow(color: Color(0x595A3A20), offset: Offset(0, 2))],
+      ),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              chip(Text(code, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFFFDE8C5))),
+                  bg: N2.ink),
+              const SizedBox(width: 6),
+              chip(Text(tagText, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: tagFg)),
+                  bg: tagBg, border: tagFg),
+            ]),
+            const SizedBox(height: 6),
+            Text(name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, letterSpacing: -.5, color: N2.ink)),
+            const SizedBox(height: 4),
+            Text(desc,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: N2.inkSub)),
+            if (level != null || coin != null) ...[
+              const SizedBox(height: 8),
+              Row(children: [
+                if (level != null) chip(Text('권장 Lv.$level', style: chipText), border: N2.line),
+                if (coin != null) ...[
+                  const SizedBox(width: 6),
+                  chip(
+                      Row(mainAxisSize: MainAxisSize.min, children: [
+                        SvgPicture.string(N2.pebbleSvg, width: 16, height: 16),
+                        const SizedBox(width: 4),
+                        Text('$coin', style: chipText),
+                      ]),
+                      border: N2.line),
+                ],
+              ]),
+            ],
+          ]),
+        ),
+        const SizedBox(width: 12),
+        onGo == null ? go : PressBounce(style: PressStyles.wood, child: GestureDetector(onTap: onGo, child: go)),
+      ]),
     );
   }
 
@@ -139,33 +287,33 @@ class _PlanetDetailScreenState extends State<PlanetDetailScreen> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
-        backgroundColor: const Color(0xFF1E1225),
+        backgroundColor: N2.creamLight,
         title: Text(stage.name,
-            style: const TextStyle(color: Colors.white)),
+            style: const TextStyle(color: N2.ink, fontWeight: FontWeight.w800)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(stage.description,
-                style: const TextStyle(color: Colors.white70)),
+                style: const TextStyle(color: N2.inkSub)),
             if (stage.expReward > 0) ...[
               const SizedBox(height: 12),
-              const Text('이기면', style: TextStyle(color: Colors.white54, fontSize: 12)),
+              const Text('이기면', style: TextStyle(color: N2.inkSub, fontSize: 12)),
               const SizedBox(height: 4),
               Text(
                   '✨ 경험치 ${stage.expReward}   💰 골드 ${stage.goldReward}   🌿 재료 ${stage.materialReward}',
-                  style: const TextStyle(color: Colors.white)),
+                  style: const TextStyle(color: N2.ink, fontWeight: FontWeight.w700)),
             ],
             const SizedBox(height: 12),
             Row(children: [
               const Text('👟 신발코인 ',
-                  style: TextStyle(color: Colors.white70)),
+                  style: TextStyle(color: N2.inkSub)),
               Text('${stage.shoeCoinCost}개',
                   style: const TextStyle(
                       fontWeight: FontWeight.bold,
                       color: Color(0xFFF4A259))),
               const Text(' 소모',
-                  style: TextStyle(color: Colors.white70)),
+                  style: TextStyle(color: N2.inkSub)),
             ]),
           ],
         ),
@@ -174,12 +322,12 @@ class _PlanetDetailScreenState extends State<PlanetDetailScreen> {
             onPressed: () => Navigator.pop(context, false),
             child: Text('취소',
                 style:
-                TextStyle(color: Colors.white.withOpacity(0.5))),
+                TextStyle(color: N2.inkSub)),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
                 backgroundColor: const Color(0xFFF4A259),
-                foregroundColor: Colors.black),
+                foregroundColor: N2.ink),
             onPressed: () => Navigator.pop(context, true),
             child: const Text('탐험하기'),
           ),
@@ -223,205 +371,13 @@ class _PlanetDetailScreenState extends State<PlanetDetailScreen> {
   }
 }
 
-// ── 구역 페이지 ──
-class _StagePage extends StatelessWidget {
-  final PlanetStageModel stage;
-  final int characterLevel;
-  final bool canAfford;
-  final VoidCallback onTap;
 
-  const _StagePage({
-    required this.stage,
-    required this.characterLevel,
-    required this.canAfford,
-    required this.onTap,
-  });
+enum _Tag { done, now, lock }
 
-  bool get isLocked => !stage.unlocked;
-
-  // 권장 레벨보다 낮아도 들어갈 수 있음 (표시만)
-  bool get _isLowLevel => characterLevel < stage.maxLevel;
-
-  @override
-  Widget build(BuildContext context) {
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        // 배경 이미지
-        Image.asset(
-          'assets/images/adventure/${stage.imageKey}.png',
-          fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => Container(
-            color: const Color(0xFF0D0A1A),
-            // 배경 그림이 아직 없는 스테이지: 이름을 적은 네모 박스 (임시)
-            child: Center(
-              child: Container(
-                width: 220,
-                height: 160,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  border: Border.all(color: Colors.white24, width: 2),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Text('${stage.label}\n(배경 준비 중)',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.white38, fontSize: 18, height: 1.5)),
-              ),
-            ),
-          ),
-        ),
-
-        // 딤드 그라디언트
-        Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                Colors.black.withOpacity(0.2),
-                Colors.black.withOpacity(0.75),
-              ],
-            ),
-          ),
-        ),
-
-        // 잠금 오버레이
-        if (isLocked) Container(color: Colors.black.withOpacity(0.5)),
-
-        // 하단 콘텐츠
-        Positioned(
-          left: 24,
-          right: 24,
-          bottom: 80,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              // 왼쪽: 설명
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFEF7910).withOpacity(0.2),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                            color: const Color(0xFFEF7910).withOpacity(0.5)),
-                      ),
-                      child: Text(
-                          stage.cleared ? '${stage.label}  ✓ 깸' : stage.label,
-                          style: const TextStyle(
-                              color: Color(0xFFEF7910),
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold)),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      isLocked ? '????' : (stage.monsterName ?? stage.name),
-                      style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 24,
-                          fontWeight: FontWeight.bold),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      isLocked ? '앞 스테이지를 이기면 열려요' : stage.description,
-                      style: TextStyle(
-                          color: isLocked
-                              ? Colors.redAccent.withOpacity(0.8)
-                              : Colors.white.withOpacity(0.7),
-                          fontSize: 13,
-                          height: 1.4),
-                    ),
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withOpacity(0.4),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                              '권장 Lv.${stage.maxLevel}',
-                              style: TextStyle(
-                                  color: _isLowLevel && !isLocked
-                                      ? const Color(0xFFFF9B8A)
-                                      : Colors.white.withValues(alpha: 0.6),
-                                  fontSize: 12)),
-                        ),
-                        const SizedBox(width: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withOpacity(0.4),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Row(
-                            children: [
-                              const Text('👟',
-                                  style: TextStyle(fontSize: 12)),
-                              const SizedBox(width: 4),
-                              Text('${stage.shoeCoinCost}',
-                                  style: TextStyle(
-                                      color: canAfford
-                                          ? const Color(0xFFF4A259)
-                                          : Colors.red,
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.bold)),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-
-              const SizedBox(width: 16),
-
-              // 오른쪽: 버튼
-              if (!isLocked)
-                PressBounce(style: PressStyles.wood, child: GestureDetector(
-                  onTap: onTap,
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      SvgPicture.asset(
-                        'assets/images/ui/select_ui.svg',
-                        width: 110,
-                        height: 42,
-                      ),
-                      const Text('탐험하기',
-                          style: TextStyle(
-                              color: Color(0xFF3E2723),
-                              fontWeight: FontWeight.bold,
-                              fontSize: 14)),
-                    ],
-                  ),
-                ))
-              else
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 16, vertical: 10),
-                  decoration: BoxDecoration(
-                    color: Colors.black.withOpacity(0.4),
-                    borderRadius: BorderRadius.circular(12),
-                    border:
-                    Border.all(color: Colors.white.withOpacity(0.1)),
-                  ),
-                  child: const Icon(Icons.lock,
-                      color: Colors.white38, size: 24),
-                ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
+/// 받침 있으면 이, 없으면 가
+String _josa(String w) {
+  if (w.isEmpty) return '가';
+  final c = w.codeUnitAt(w.length - 1);
+  if (c < 0xAC00 || c > 0xD7A3) return '이(가)';
+  return (c - 0xAC00) % 28 == 0 ? '가' : '이';
 }

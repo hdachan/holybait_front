@@ -16,6 +16,7 @@ import '../../holly/provider/holly_provider.dart';
 import '../../../core/widgets/n2.dart';
 import '../../../core/widgets/focus_ui.dart';
 import '../../../core/view_mode/view_mode_provider.dart';
+import '../../../core/widgets/max_width.dart';
 
 class WorkoutLogScreen extends StatefulWidget {
   final List<RoutineExerciseModel> exercises;
@@ -26,7 +27,11 @@ class WorkoutLogScreen extends StatefulWidget {
   final String? routineName;
 
   const WorkoutLogScreen(
-      {super.key, required this.exercises, this.groups, this.initialGroup = 0, this.routineName});
+      {super.key,
+      required this.exercises,
+      this.groups,
+      this.initialGroup = 0,
+      this.routineName});
 
   factory WorkoutLogScreen.routine(
       {required String name,
@@ -39,7 +44,10 @@ class WorkoutLogScreen extends StatefulWidget {
       flat.addAll(g);
     }
     return WorkoutLogScreen(
-        exercises: flat, groups: idx, initialGroup: initialGroup, routineName: name);
+        exercises: flat,
+        groups: idx,
+        initialGroup: initialGroup,
+        routineName: name);
   }
 
   factory WorkoutLogScreen.single(RoutineExerciseModel exercise) =>
@@ -107,7 +115,8 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
           vsync: this,
           initialIndex: widget.initialGroup.clamp(0, groups.length - 1));
       _innerControllers = [
-        for (final g in groups) g.length > 1 ? TabController(length: g.length, vsync: this) : null,
+        for (final g in groups)
+          g.length > 1 ? TabController(length: g.length, vsync: this) : null,
       ];
     }
 
@@ -128,8 +137,8 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
     _saveFx = SaveFxController(vsync: this)..prepare();
 
     _loadAll();
-    WidgetsBinding.instance
-        .addPostFrameCallback((_) => RoutineTutorial.instance.event('log_opened'));
+    WidgetsBinding.instance.addPostFrameCallback(
+        (_) => RoutineTutorial.instance.event('log_opened'));
   }
 
   @override
@@ -190,7 +199,8 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
         backgroundColor: N2.creamLight,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: const Text('저장하지 않은 기록이 있어요',
-            style: TextStyle(color: N2.ink, fontSize: 18, fontWeight: FontWeight.w700)),
+            style: TextStyle(
+                color: N2.ink, fontSize: 18, fontWeight: FontWeight.w700)),
         content: const Text('저장하지 않고 나가면 입력한 기록이 사라져요.',
             style: TextStyle(color: N2.inkSub)),
         actions: [
@@ -200,13 +210,11 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, 'discard'),
-            child:
-                const Text('저장 안 함', style: TextStyle(color: N2.inkSub)),
+            child: const Text('저장 안 함', style: TextStyle(color: N2.inkSub)),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
-                backgroundColor: N2.orange,
-                foregroundColor: N2.ink),
+                backgroundColor: N2.orange, foregroundColor: N2.ink),
             onPressed: () => Navigator.pop(ctx, 'save'),
             child: const Text('저장하고 나가기'),
           ),
@@ -238,17 +246,20 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
           if (response.isToday) {
             // 오늘 기록은 입력칸에, 지난번 기록은 "최근 기록"에
             _allSets[index] = _buildGroupsFromSets(response.sets);
-            _recentGroups[index] = _buildGroupsFromSets(response.previousSets, emptyOk: true);
+            _recentGroups[index] =
+                _buildGroupsFromSets(response.previousSets, emptyOk: true);
             _allRecentSets[index] = response.previousSets;
             _allRecentDates[index] = response.previousLoggedDate;
           } else {
             // 오늘 기록이 없고 최근 기록이 있으면 세트 0개로 시작 → '+ 세트 추가'를 누를 때마다
             // 최근 기록의 같은 번호 세트로 채움 (사용자 결정 2026-12-08).
             // 따라하기 중이면 첫 세트 칸을 가리켜야 해서 빈 1세트를 둠
-            _recentGroups[index] = _buildGroupsFromSets(response.sets, emptyOk: true);
-            _allSets[index] = _recentGroups[index].isEmpty || RoutineTutorial.instance.active
-                ? [_SetGroup(setNumber: 1)]
-                : [];
+            _recentGroups[index] =
+                _buildGroupsFromSets(response.sets, emptyOk: true);
+            _allSets[index] =
+                _recentGroups[index].isEmpty || RoutineTutorial.instance.active
+                    ? [_SetGroup(setNumber: 1)]
+                    : [];
             _allRecentSets[index] = response.sets;
             _allRecentDates[index] = response.loggedDate;
           }
@@ -265,8 +276,8 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
   // 그 운동의 날짜별 기록 (GET /workouts/exercises/{id}/history). 실패하면 넘겨보기 없이 그대로
   Future<void> _loadHistory(int index, String? todayDate) async {
     try {
-      final list =
-          await _repository.getExerciseDetail(widget.exercises[index].exerciseId);
+      final list = await _repository
+          .getExerciseDetail(widget.exercises[index].exerciseId);
       if (!mounted) return;
       final past = [
         for (final d in list)
@@ -300,16 +311,8 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
     });
   }
 
-  // 카드를 옆으로 밀기: 오른쪽으로 밀면 더 예전, 왼쪽으로 밀면 더 최근
-  Widget _historySwipe(int index, Widget child) => GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onHorizontalDragEnd: (d) {
-          final v = d.primaryVelocity ?? 0;
-          if (v > 200) _showHistory(index, _historyPos[index] + 1);
-          if (v < -200) _showHistory(index, _historyPos[index] - 1);
-        },
-        child: child,
-      );
+  // 지난 기록은 ‹ › 버튼으로만 넘김. 카드를 밀면 화면(탭)이 넘어감 (사용자 결정 2026-12-30)
+  Widget _historySwipe(int index, Widget child) => child;
 
   // ‹ 1 / 5 › (‹ = 더 예전, › = 더 최근). 지난 기록이 2개 이상일 때만
   List<Widget> _historyNav(int index, Color color) {
@@ -322,13 +325,15 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
           child: Padding(
             padding: const EdgeInsets.all(4),
             child: Icon(icon,
-                size: 22, color: enabled ? color : color.withValues(alpha: 0.25)),
+                size: 22,
+                color: enabled ? color : color.withValues(alpha: 0.25)),
           ),
         );
     return [
       arrow(Icons.chevron_left, pos + 1, pos < n - 1),
       Text('${pos + 1} / $n',
-          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: color)),
+          style: TextStyle(
+              fontSize: 13, fontWeight: FontWeight.w600, color: color)),
       arrow(Icons.chevron_right, pos - 1, pos > 0),
     ];
   }
@@ -405,8 +410,8 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
   }
 
   void _addDropset(int index, int groupIndex) {
-    WidgetsBinding.instance
-        .addPostFrameCallback((_) => RoutineTutorial.instance.event('dropset_added'));
+    WidgetsBinding.instance.addPostFrameCallback(
+        (_) => RoutineTutorial.instance.event('dropset_added'));
     setState(() {
       final groups = _allSets[index];
       final prev = groups[groupIndex];
@@ -537,13 +542,15 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
             Transform.translate(offset: _saveFx.shake, child: child),
         child: Scaffold(
           backgroundColor: N2.bg,
-          body: SafeArea(
+          body: MaxSafeArea(
             bottom: false,
             child: Column(
               children: [
                 _buildTopBar(currency),
                 if (widget.isSuperset) _buildTabs(),
-                if (widget.isAll) _buildTabs(controller: _groupController, labels: _groupLabels()),
+                if (widget.isAll)
+                  _buildTabs(
+                      controller: _groupController, labels: _groupLabels()),
                 Expanded(
                   child: Stack(
                     children: [
@@ -553,12 +560,13 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
                           : widget.isAll
                               ? _allView(_buildEditor, focus: false)
                               : widget.isSuperset
-                              ? TabBarView(
-                                  controller: _tabController,
-                                  children: List.generate(widget.exercises.length,
-                                      (i) => _buildEditor(i)),
-                                )
-                              : _buildEditor(0),
+                                  ? TabBarView(
+                                      controller: _tabController,
+                                      children: List.generate(
+                                          widget.exercises.length,
+                                          (i) => _buildEditor(i)),
+                                    )
+                                  : _buildEditor(0),
 
                       // 코인 획득 애니메이션
                       if (_lastGranted > 0)
@@ -572,7 +580,8 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
                               child: SlideTransition(
                                 position: _coinSlide,
                                 child: Container(
-                                  padding: const EdgeInsets.fromLTRB(6, 6, 12, 6),
+                                  padding:
+                                      const EdgeInsets.fromLTRB(6, 6, 12, 6),
                                   decoration: N2.box(
                                       gradient: N2.orangeGradient, radius: 20),
                                   child: Row(
@@ -601,9 +610,10 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
           bottomNavigationBar: Container(
             decoration: const BoxDecoration(
               color: N2.bg,
-              border: Border(top: BorderSide(color: Color(0xFFE6D8C2), width: 2)),
+              border:
+                  Border(top: BorderSide(color: Color(0xFFE6D8C2), width: 2)),
             ),
-            child: SafeArea(
+            child: MaxSafeArea(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 18),
                 child: Column(
@@ -618,7 +628,8 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
                             Icon(Icons.circle, size: 8, color: N2.inkSub),
                             SizedBox(width: 6),
                             Text('저장하지 않은 기록이 있어요 (회색 칸)',
-                                style: TextStyle(fontSize: 12, color: N2.inkSub)),
+                                style:
+                                    TextStyle(fontSize: 12, color: N2.inkSub)),
                           ],
                         ),
                       ),
@@ -633,7 +644,9 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
                           label: widget.isSuperset ? '슈퍼세트 저장하기' : '저장하기',
                           saving: _isSaving,
                           // 이미 저장한 그대로면(바뀐 게 없으면) 또는 적은 기록이 없으면 꺼짐 → 연타·빈 저장 방지
-                          onPressed: _isSaving || !_isDirty || !_hasInput ? null : _save,
+                          onPressed: _isSaving || !_isDirty || !_hasInput
+                              ? null
+                              : _save,
                         ),
                       ),
                     ),
@@ -658,23 +671,26 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
       },
       child: Scaffold(
         backgroundColor: F.bg,
-        body: Column(
+        body: MaxColumn(
           children: [
             FocusHeader(
               title: widget.isAll
                   ? (widget.routineName ?? '루틴')
-                  : widget.isSuperset ? '슈퍼세트' : widget.exercises.first.exerciseName,
+                  : widget.isSuperset
+                      ? '슈퍼세트'
+                      : widget.exercises.first.exerciseName,
               subtitle: widget.isAll
                   ? '운동 ${widget.groups!.length}개 · 탭을 눌러 넘겨요'
                   : widget.isSuperset
-                  ? widget.exercises.map((e) => e.exerciseName).join(' + ')
-                  : widget.exercises.first.target,
+                      ? widget.exercises.map((e) => e.exerciseName).join(' + ')
+                      : widget.exercises.first.target,
               onBack: () => Navigator.maybePop(context),
               actions: [
                 if (widget.isAll)
                   IconButton(
                     onPressed: _goEdit,
-                    icon: const Icon(Icons.edit_outlined, color: F.sub, size: 22),
+                    icon:
+                        const Icon(Icons.edit_outlined, color: F.sub, size: 22),
                     tooltip: '루틴 편집',
                   ),
                 FocusPill(
@@ -686,19 +702,21 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
               ],
             ),
             if (widget.isSuperset) _focusTabs(),
-            if (widget.isAll) _focusTabs(controller: _groupController, labels: _groupLabels()),
+            if (widget.isAll)
+              _focusTabs(controller: _groupController, labels: _groupLabels()),
             Expanded(
               child: !_isLoaded
-                  ? const Center(child: CircularProgressIndicator(color: F.blue))
+                  ? const Center(
+                      child: CircularProgressIndicator(color: F.blue))
                   : widget.isAll
                       ? _allView(_focusEditor, focus: true)
                       : widget.isSuperset
-                      ? TabBarView(
-                          controller: _tabController,
-                          children: List.generate(
-                              widget.exercises.length, (i) => _focusEditor(i)),
-                        )
-                      : _focusEditor(0),
+                          ? TabBarView(
+                              controller: _tabController,
+                              children: List.generate(widget.exercises.length,
+                                  (i) => _focusEditor(i)),
+                            )
+                          : _focusEditor(0),
             ),
           ],
         ),
@@ -707,7 +725,7 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
             color: F.card,
             border: Border(top: BorderSide(color: F.line)),
           ),
-          child: SafeArea(
+          child: MaxSafeArea(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -720,7 +738,8 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
                 FocusButton(
                   label: widget.isSuperset ? '슈퍼세트 저장하기' : '저장하기',
                   loading: _isSaving,
-                  onPressed: _isSaving || !_isDirty || !_hasInput ? null : _save,
+                  onPressed:
+                      _isSaving || !_isDirty || !_hasInput ? null : _save,
                 ),
               ]),
             ),
@@ -731,13 +750,14 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
   }
 
   Widget _focusTabs({TabController? controller, List<String>? labels}) {
-    final names = labels ?? widget.exercises.map((e) => e.exerciseName).toList();
+    final names =
+        labels ?? widget.exercises.map((e) => e.exerciseName).toList();
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
       child: Container(
         padding: const EdgeInsets.all(4),
-        decoration:
-            BoxDecoration(color: F.line, borderRadius: BorderRadius.circular(14)),
+        decoration: BoxDecoration(
+            color: F.line, borderRadius: BorderRadius.circular(14)),
         child: SizedBox(
           height: 38,
           child: TabBar(
@@ -750,7 +770,10 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
               color: F.card,
               borderRadius: BorderRadius.circular(10),
               boxShadow: const [
-                BoxShadow(color: Color(0x14000000), blurRadius: 3, offset: Offset(0, 1)),
+                BoxShadow(
+                    color: Color(0x14000000),
+                    blurRadius: 3,
+                    offset: Offset(0, 1)),
               ],
             ),
             labelColor: F.ink,
@@ -759,7 +782,9 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
             unselectedLabelStyle: F.t(14),
             splashBorderRadius: BorderRadius.circular(10),
             tabs: names
-                .map((n) => Tab(child: Text(n, maxLines: 1, overflow: TextOverflow.ellipsis)))
+                .map((n) => Tab(
+                    child:
+                        Text(n, maxLines: 1, overflow: TextOverflow.ellipsis)))
                 .toList(),
           ),
         ),
@@ -798,7 +823,8 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
                   group: groups[g],
                   last: false,
                   onRemoveSet: () => _removeSet(index, g),
-                  showAddDropset: !_dropsetHidden(context.watch<HollyProvider>()),
+                  showAddDropset:
+                      !_dropsetHidden(context.watch<HollyProvider>()),
                   onAddDropset: () => _addDropset(index, g),
                   onRemoveDropset: (di) => _removeDropset(index, g, di),
                   onChanged: () => setState(() {}),
@@ -813,50 +839,56 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
           ),
         ),
         const SizedBox(height: 12),
-        _historySwipe(index, Container(
-          padding: const EdgeInsets.fromLTRB(20, 18, 20, 8),
-          decoration: F.cardBox(),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(children: [
-                Text('지난 기록', style: F.t(17, weight: FontWeight.w700)),
-                const Spacer(),
-                if (recentDate != null && recent.isNotEmpty)
-                  Text(recentDate, style: F.t(14, color: F.sub)),
-                ..._historyNav(index, F.sub),
-              ]),
-              const SizedBox(height: 12),
-              const Divider(height: 1, color: F.line),
-              if (recent.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  child: Text('지난 기록이 없어요', style: F.t(14, color: F.sub)),
-                )
-              else
-                for (var k = 0; k < recent.length; k++)
-                  Container(
-                    padding: const EdgeInsets.symmetric(vertical: 13),
-                    decoration: BoxDecoration(
-                      border: k == recent.length - 1
-                          ? null
-                          : const Border(bottom: BorderSide(color: F.line)),
-                    ),
-                    child: Row(children: [
-                      Text(recent[k].isDropset ? '   └ DROP' : '${recentNumbers[k]}세트',
-                          style: F.t(15,
-                              color: recent[k].isDropset ? F.blue : F.ink2,
-                              weight: recent[k].isDropset
-                                  ? FontWeight.w700
-                                  : FontWeight.w500)),
-                      const Spacer(),
-                      Text('${_fmtKg(recent[k].weightKg)}kg × ${recent[k].reps}회',
-                          style: F.t(16, weight: FontWeight.w700)),
-                    ]),
-                  ),
-            ],
-          ),
-        )),
+        _historySwipe(
+            index,
+            Container(
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 8),
+              decoration: F.cardBox(),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(children: [
+                    Text('지난 기록', style: F.t(17, weight: FontWeight.w700)),
+                    const Spacer(),
+                    if (recentDate != null && recent.isNotEmpty)
+                      Text(recentDate, style: F.t(14, color: F.sub)),
+                    ..._historyNav(index, F.sub),
+                  ]),
+                  const SizedBox(height: 12),
+                  const Divider(height: 1, color: F.line),
+                  if (recent.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      child: Text('지난 기록이 없어요', style: F.t(14, color: F.sub)),
+                    )
+                  else
+                    for (var k = 0; k < recent.length; k++)
+                      Container(
+                        padding: const EdgeInsets.symmetric(vertical: 13),
+                        decoration: BoxDecoration(
+                          border: k == recent.length - 1
+                              ? null
+                              : const Border(bottom: BorderSide(color: F.line)),
+                        ),
+                        child: Row(children: [
+                          Text(
+                              recent[k].isDropset
+                                  ? '   └ DROP'
+                                  : '${recentNumbers[k]}세트',
+                              style: F.t(15,
+                                  color: recent[k].isDropset ? F.blue : F.ink2,
+                                  weight: recent[k].isDropset
+                                      ? FontWeight.w700
+                                      : FontWeight.w500)),
+                          const Spacer(),
+                          Text(
+                              '${_fmtKg(recent[k].weightKg)}kg × ${recent[k].reps}회',
+                              style: F.t(16, weight: FontWeight.w700)),
+                        ]),
+                      ),
+                ],
+              ),
+            )),
       ],
     );
   }
@@ -882,12 +914,17 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
                   children: [
                     if (widget.isSuperset) ...[
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 1),
                         decoration: N2.box(
-                            gradient: N2.orangeGradient, radius: 7, shadow: const []),
+                            gradient: N2.orangeGradient,
+                            radius: 7,
+                            shadow: const []),
                         child: const Text('SS',
                             style: TextStyle(
-                                fontSize: 12, fontWeight: FontWeight.w700, color: N2.ink)),
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: N2.ink)),
                       ),
                       const SizedBox(width: 6),
                     ],
@@ -895,7 +932,9 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
                       child: Text(
                         widget.isAll
                             ? (widget.routineName ?? '루틴')
-                            : widget.isSuperset ? '슈퍼세트' : widget.exercises.first.exerciseName,
+                            : widget.isSuperset
+                                ? '슈퍼세트'
+                                : widget.exercises.first.exerciseName,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
@@ -912,12 +951,16 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
                   widget.isAll
                       ? '운동 ${widget.groups!.length}개 · 탭을 눌러 넘겨요'
                       : widget.isSuperset
-                      ? widget.exercises.map((e) => e.exerciseName).join(' + ')
-                      : widget.exercises.first.target,
+                          ? widget.exercises
+                              .map((e) => e.exerciseName)
+                              .join(' + ')
+                          : widget.exercises.first.target,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                      fontSize: 12, fontWeight: FontWeight.w500, color: N2.inkSub),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: N2.inkSub),
                 ),
               ],
             ),
@@ -937,43 +980,51 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
   }
 
   /// 슈퍼세트 운동 탭 (크림 칸 안, 고른 칸만 진한 버튼)
-  Widget _buildTabs({TabController? controller, List<String>? labels, double top = 0}) {
-    final names = labels ?? widget.exercises.map((e) => e.exerciseName).toList();
+  Widget _buildTabs(
+      {TabController? controller, List<String>? labels, double top = 0}) {
+    final names =
+        labels ?? widget.exercises.map((e) => e.exerciseName).toList();
     final bar = Container(
-        margin: EdgeInsets.fromLTRB(16, top, 16, 0),
-        padding: const EdgeInsets.all(4),
-        decoration: BoxDecoration(
-          color: N2.chip,
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: SizedBox(
-          height: 40,
-          child: TabBar(
-            controller: controller ?? _tabController,
-            isScrollable: names.length > 3,
-            tabAlignment: names.length > 3 ? TabAlignment.start : null,
-            dividerHeight: 0,
-            indicatorSize: TabBarIndicatorSize.tab,
-            indicator: BoxDecoration(
-              gradient: N2.darkGradient,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            labelColor: N2.cream,
-            unselectedLabelColor: N2.inkSub,
-            labelStyle: const TextStyle(
-                fontFamily: 'Paperlogy', fontSize: 14, fontWeight: FontWeight.w700),
-            unselectedLabelStyle: const TextStyle(
-                fontFamily: 'Paperlogy', fontSize: 14, fontWeight: FontWeight.w500),
-            splashBorderRadius: BorderRadius.circular(10),
-            tabs: names
-                .map((n) => Tab(
-                    child: Text(n, maxLines: 1, overflow: TextOverflow.ellipsis)))
-                .toList(),
+      margin: EdgeInsets.fromLTRB(16, top, 16, 0),
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: N2.chip,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: SizedBox(
+        height: 40,
+        child: TabBar(
+          controller: controller ?? _tabController,
+          isScrollable: names.length > 3,
+          tabAlignment: names.length > 3 ? TabAlignment.start : null,
+          dividerHeight: 0,
+          indicatorSize: TabBarIndicatorSize.tab,
+          indicator: BoxDecoration(
+            gradient: N2.darkGradient,
+            borderRadius: BorderRadius.circular(10),
           ),
+          labelColor: N2.cream,
+          unselectedLabelColor: N2.inkSub,
+          labelStyle: const TextStyle(
+              fontFamily: 'Paperlogy',
+              fontSize: 14,
+              fontWeight: FontWeight.w700),
+          unselectedLabelStyle: const TextStyle(
+              fontFamily: 'Paperlogy',
+              fontSize: 14,
+              fontWeight: FontWeight.w500),
+          splashBorderRadius: BorderRadius.circular(10),
+          tabs: names
+              .map((n) => Tab(
+                  child: Text(n, maxLines: 1, overflow: TextOverflow.ellipsis)))
+              .toList(),
         ),
-      );
+      ),
+    );
     // 따라하기는 슈퍼세트 탭만 가리킴 (한 화면 기록은 따라하기 중엔 안 열림)
-    return controller == null ? TutorialTarget(id: 'log_tabs', child: bar) : bar;
+    return controller == null
+        ? TutorialTarget(id: 'log_tabs', child: bar)
+        : bar;
   }
 
   /// 한 화면 기록 바깥 탭 이름: 운동 이름 / 슈퍼세트는 "SS 앞운동+뒷운동"
@@ -995,12 +1046,16 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
               ? editor(groups[gi].first)
               : Column(children: [
                   focus
-                      ? _focusTabs(
-                          controller: _innerControllers[gi],
-                          labels: [for (final i in groups[gi]) widget.exercises[i].exerciseName])
+                      ? _focusTabs(controller: _innerControllers[gi], labels: [
+                          for (final i in groups[gi])
+                            widget.exercises[i].exerciseName
+                        ])
                       : _buildTabs(
                           controller: _innerControllers[gi],
-                          labels: [for (final i in groups[gi]) widget.exercises[i].exerciseName],
+                          labels: [
+                            for (final i in groups[gi])
+                              widget.exercises[i].exerciseName
+                          ],
                           top: 10),
                   Expanded(
                     child: TabBarView(
@@ -1022,9 +1077,14 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
           title: const Text('저장하지 않은 기록이 있어요'),
           content: const Text('루틴을 편집하러 가기 전에 지금 기록을 저장할까요?'),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('취소')),
-            TextButton(onPressed: () => Navigator.pop(ctx, 'skip'), child: const Text('저장 안 함')),
-            TextButton(onPressed: () => Navigator.pop(ctx, 'save'), child: const Text('저장하고 편집')),
+            TextButton(
+                onPressed: () => Navigator.pop(ctx), child: const Text('취소')),
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, 'skip'),
+                child: const Text('저장 안 함')),
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, 'save'),
+                child: const Text('저장하고 편집')),
           ],
         ),
       );
@@ -1087,7 +1147,8 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
                     group: e.value,
                     last: e.key == groups.length - 1,
                     onRemoveSet: () => _removeSet(index, e.key),
-                    showAddDropset: !_dropsetHidden(context.watch<HollyProvider>()),
+                    showAddDropset:
+                        !_dropsetHidden(context.watch<HollyProvider>()),
                     onAddDropset: () => _addDropset(index, e.key),
                     onRemoveDropset: (di) => _removeDropset(index, e.key, di),
                     onChanged: () => setState(() {}), // 저장 안 됨 표시 갱신
@@ -1110,63 +1171,73 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
         const SizedBox(height: 20),
 
         // 최근 기록 (옆으로 넘겨 지난 기록 보기)
-        _historySwipe(index, Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: N2.chip,
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(children: [
-                const Text('최근 기록',
-                    style: TextStyle(
-                        fontWeight: FontWeight.w700, fontSize: 15, color: N2.ink)),
-                if (recentDate != null && recent.isNotEmpty) ...[
-                  const SizedBox(width: 8),
-                  Text(recentDate,
-                      style: const TextStyle(
-                          fontSize: 13, fontWeight: FontWeight.w500, color: N2.inkSub)),
-                ],
-                const Spacer(),
-                ..._historyNav(index, N2.inkSub),
-              ]),
-              const SizedBox(height: 4),
-              if (recent.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.only(top: 6),
-                  child: Text('최근 기록이 없습니다.',
-                      style: TextStyle(fontSize: 13, color: N2.inkSub)),
-                )
-              else
-                ...recent.asMap().entries.map((entry) {
-                  final s = entry.value;
-                  return Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          s.isDropset ? '  └ DROP' : '${recentNumbers[entry.key]}세트',
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: s.isDropset ? const Color(0xFFB5701F) : N2.ink,
+        _historySwipe(
+            index,
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: N2.chip,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(children: [
+                    const Text('최근 기록',
+                        style: TextStyle(
                             fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        Text('${s.weightKg}KG · ${s.reps}회',
-                            style: const TextStyle(
+                            fontSize: 15,
+                            color: N2.ink)),
+                    if (recentDate != null && recent.isNotEmpty) ...[
+                      const SizedBox(width: 8),
+                      Text(recentDate,
+                          style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                              color: N2.inkSub)),
+                    ],
+                    const Spacer(),
+                    ..._historyNav(index, N2.inkSub),
+                  ]),
+                  const SizedBox(height: 4),
+                  if (recent.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 6),
+                      child: Text('최근 기록이 없습니다.',
+                          style: TextStyle(fontSize: 13, color: N2.inkSub)),
+                    )
+                  else
+                    ...recent.asMap().entries.map((entry) {
+                      final s = entry.value;
+                      return Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              s.isDropset
+                                  ? '  └ DROP'
+                                  : '${recentNumbers[entry.key]}세트',
+                              style: TextStyle(
                                 fontSize: 14,
-                                fontWeight: FontWeight.w500,
-                                color: N2.inkSub)),
-                      ],
-                    ),
-                  );
-                }),
-            ],
-          ),
-        )),
+                                color: s.isDropset
+                                    ? const Color(0xFFB5701F)
+                                    : N2.ink,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            Text('${s.weightKg}KG · ${s.reps}회',
+                                style: const TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w500,
+                                    color: N2.inkSub)),
+                          ],
+                        ),
+                      );
+                    }),
+                ],
+              ),
+            )),
         const SizedBox(height: 40),
       ],
     );
@@ -1196,7 +1267,9 @@ class _CoinCapBadge extends StatelessWidget {
           N2.svg(N2.pebbleSvg, 20),
           const SizedBox(width: 6),
           Text(
-            isCapped ? '오늘 최대' : '${currency.todayShoeCoin} / ${currency.dailyCap}',
+            isCapped
+                ? '오늘 최대'
+                : '${currency.todayShoeCoin} / ${currency.dailyCap}',
             style: const TextStyle(
                 fontSize: 13, fontWeight: FontWeight.w700, color: N2.cream),
           ),
@@ -1211,7 +1284,8 @@ class _SaveButton extends StatelessWidget {
   final String label;
   final bool saving;
   final VoidCallback? onPressed;
-  const _SaveButton({super.key, required this.label, required this.saving, this.onPressed});
+  const _SaveButton(
+      {super.key, required this.label, required this.saving, this.onPressed});
 
   @override
   Widget build(BuildContext context) {
@@ -1277,7 +1351,8 @@ Widget _target(bool on, String id, Widget child, {bool Function()? canNext}) =>
 
 // 따라하기: 무게·횟수를 둘 다 적었는지 (연한 예시 숫자는 적은 게 아님)
 bool _filled(_SetInput s) =>
-    s.weightController.text.trim().isNotEmpty && s.repsController.text.trim().isNotEmpty;
+    s.weightController.text.trim().isNotEmpty &&
+    s.repsController.text.trim().isNotEmpty;
 
 class _SetGroup {
   int setNumber;
@@ -1331,26 +1406,33 @@ class _SetGroupWidget extends StatelessWidget {
     if (focus) return _focusBuild();
     return Column(
       children: [
-        _target(tutorial, 'log_set', _row('${group.setNumber}', group.main, false, onRemoveSet),
+        _target(tutorial, 'log_set',
+            _row('${group.setNumber}', group.main, false, onRemoveSet),
             canNext: () => _filled(group.main)),
         ...group.dropsets.asMap().entries.map((e) => _target(
             tutorial && e.key == 0,
             'log_drop_row',
             _row('DROP', e.value, true, () => onRemoveDropset(e.key)),
             canNext: () => _filled(e.value))),
-        if (showAddDropset) Align(
-          alignment: Alignment.centerLeft,
-          child: _target(tutorial, 'log_drop', GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: onAddDropset,
-            child: const Padding(
-              padding: EdgeInsets.fromLTRB(32, 2, 12, 10),
-              child: Text('↳ 드롭세트 추가',
-                  style: TextStyle(
-                      fontSize: 12, fontWeight: FontWeight.w500, color: N2.inkSub)),
-            ),
-          )),
-        ),
+        if (showAddDropset)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: _target(
+                tutorial,
+                'log_drop',
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: onAddDropset,
+                  child: const Padding(
+                    padding: EdgeInsets.fromLTRB(32, 2, 12, 10),
+                    child: Text('↳ 드롭세트 추가',
+                        style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                            color: N2.inkSub)),
+                  ),
+                )),
+          ),
         if (!last)
           const Divider(height: 8, thickness: 1.5, color: Color(0xFFE6CFAB)),
       ],
@@ -1360,34 +1442,40 @@ class _SetGroupWidget extends StatelessWidget {
   // 집중모드: '1세트' · [무게 kg] [횟수 회] ✕ / ↳ 드롭세트 추가 / 아래 구분선
   Widget _focusBuild() {
     return Container(
-      decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: F.line))),
+      decoration: const BoxDecoration(
+          border: Border(bottom: BorderSide(color: F.line))),
       padding: const EdgeInsets.only(bottom: 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _focusRow('${group.setNumber}세트', group.main, false, onRemoveSet),
           for (var d = 0; d < group.dropsets.length; d++)
-            _focusRow('DROP', group.dropsets[d], true, () => onRemoveDropset(d)),
-          if (showAddDropset) Padding(
-            padding: const EdgeInsets.only(left: 54),
-            child: GestureDetector(
-              onTap: onAddDropset,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                decoration:
-                    BoxDecoration(color: F.bg, borderRadius: BorderRadius.circular(8)),
-                child: Text('↳ 드롭세트 추가',
-                    style: F.t(13, weight: FontWeight.w600, color: F.ink2)),
+            _focusRow(
+                'DROP', group.dropsets[d], true, () => onRemoveDropset(d)),
+          if (showAddDropset)
+            Padding(
+              padding: const EdgeInsets.only(left: 54),
+              child: GestureDetector(
+                onTap: onAddDropset,
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                  decoration: BoxDecoration(
+                      color: F.bg, borderRadius: BorderRadius.circular(8)),
+                  child: Text('↳ 드롭세트 추가',
+                      style: F.t(13, weight: FontWeight.w600, color: F.ink2)),
+                ),
               ),
             ),
-          ),
         ],
       ),
     );
   }
 
-  Widget _focusRow(String label, _SetInput input, bool isDrop, VoidCallback onRemove) {
-    Widget field(String title, TextEditingController c, String saved, String unit) =>
+  Widget _focusRow(
+      String label, _SetInput input, bool isDrop, VoidCallback onRemove) {
+    Widget field(
+            String title, TextEditingController c, String saved, String unit) =>
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1416,13 +1504,16 @@ class _SetGroupWidget extends StatelessWidget {
               alignment: Alignment.centerLeft,
               child: isDrop
                   ? Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 5, vertical: 3),
                       decoration: BoxDecoration(
-                          color: F.blueSoft, borderRadius: BorderRadius.circular(6)),
+                          color: F.blueSoft,
+                          borderRadius: BorderRadius.circular(6)),
                       child: Text('DROP',
                           maxLines: 1,
                           softWrap: false,
-                          style: F.t(10, weight: FontWeight.w700, color: F.blue)),
+                          style:
+                              F.t(10, weight: FontWeight.w700, color: F.blue)),
                     )
                   : Text(label,
                       maxLines: 1,
@@ -1461,10 +1552,12 @@ class _SetGroupWidget extends StatelessWidget {
                 ? Align(
                     alignment: Alignment.centerLeft,
                     child: Container(
-                      padding:
-                          const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 6, vertical: 4),
                       decoration: N2.box(
-                          gradient: N2.orangeGradient, radius: 6, shadow: const []),
+                          gradient: N2.orangeGradient,
+                          radius: 6,
+                          shadow: const []),
                       child: const Text('DROP',
                           maxLines: 1,
                           softWrap: false,
@@ -1477,7 +1570,9 @@ class _SetGroupWidget extends StatelessWidget {
                   )
                 : Text(label,
                     style: const TextStyle(
-                        fontSize: 16, fontWeight: FontWeight.w700, color: N2.ink)),
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: N2.ink)),
           ),
           Expanded(
               child: _Num(
@@ -1496,7 +1591,8 @@ class _SetGroupWidget extends StatelessWidget {
             width: 40,
             child: IconButton(
               icon: Icon(Icons.cancel_outlined,
-                  color: isDrop ? N2.red.withOpacity(0.7) : N2.inkSub, size: 24),
+                  color: isDrop ? N2.red.withOpacity(0.7) : N2.inkSub,
+                  size: 24),
               onPressed: onRemove,
             ),
           ),
@@ -1527,37 +1623,47 @@ class _Num extends StatelessWidget {
     final unsaved = controller.text != savedText;
     if (focus) {
       // 저장 안 됨 = 진한 회색 칸 + 흰 글씨 (기본 모드와 같은 규칙)
-      return Container(
-        height: 52,
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        decoration: BoxDecoration(
-          color: unsaved ? const Color(0xFFA7B0BA) : F.bg,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Row(children: [
-          Expanded(
-            child: TextField(
-              controller: controller,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[\d.]'))],
-              textAlign: TextAlign.right,
-              textInputAction: TextInputAction.next,
-              onChanged: (_) => onChanged(),
-              style: F.t(22,
-                  weight: FontWeight.w700, color: unsaved ? Colors.white : F.ink),
-              onTap: () => controller.selection =
-                  TextSelection(baseOffset: 0, extentOffset: controller.text.length),
-              decoration: const InputDecoration(
-                border: InputBorder.none,
-                isCollapsed: true,
-                focusedBorder: InputBorder.none,
+      // 칸이 좁으면(폭 320·344 폰) 여백·글씨를 줄임 — "60.0"이 "60.("로 잘렸음 (2026-12-31)
+      return LayoutBuilder(builder: (context, box) {
+        final compact = box.maxWidth < 112;
+        return Container(
+          height: 52,
+          padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 14),
+          decoration: BoxDecoration(
+            color: unsaved ? const Color(0xFFA7B0BA) : F.bg,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Row(children: [
+            Expanded(
+              child: TextField(
+                controller: controller,
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+                inputFormatters: [
+                  FilteringTextInputFormatter.allow(RegExp(r'[\d.]'))
+                ],
+                textAlign: TextAlign.right,
+                textInputAction: TextInputAction.next,
+                onChanged: (_) => onChanged(),
+                style: F.t(compact ? 18 : 22,
+                    weight: FontWeight.w700,
+                    color: unsaved ? Colors.white : F.ink),
+                onTap: () => controller.selection = TextSelection(
+                    baseOffset: 0, extentOffset: controller.text.length),
+                decoration: const InputDecoration(
+                  border: InputBorder.none,
+                  isCollapsed: true,
+                  focusedBorder: InputBorder.none,
+                ),
               ),
             ),
-          ),
-          const SizedBox(width: 4),
-          Text(unit, style: F.t(15, color: unsaved ? Colors.white : F.sub)),
-        ]),
-      );
+            SizedBox(width: compact ? 2 : 4),
+            Text(unit,
+                style: F.t(compact ? 12 : 15,
+                    color: unsaved ? Colors.white : F.sub)),
+          ]),
+        );
+      });
     }
     return Container(
       height: 52,
@@ -1585,7 +1691,9 @@ class _Num extends StatelessWidget {
         decoration: InputDecoration(
           hintText: hint,
           hintStyle: const TextStyle(
-              color: Color(0xFFD9C7AA), fontSize: 22, fontWeight: FontWeight.w700),
+              color: Color(0xFFD9C7AA),
+              fontSize: 22,
+              fontWeight: FontWeight.w700),
           border: InputBorder.none,
           isCollapsed: true,
           focusedBorder: InputBorder.none,

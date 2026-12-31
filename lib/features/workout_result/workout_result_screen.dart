@@ -6,6 +6,10 @@ import '../../data/models/workout_history_model.dart';
 import '../../data/repositories/routine_repository.dart';
 import '../routine/screens/workout_history_detail_screen.dart';
 import 'streak_provider.dart';
+import '../../core/widgets/max_width.dart';
+
+const _streakSubStyle =
+    TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: Color(0xFF6B3F12));
 
 /// 운동 결과 (2026-12-07 시안 N2 home_result): 홈 왼쪽 위 🔥를 누르면 열림
 /// - 통계: 연속 운동, 달력, 기간별(일·주) 부위별 종목 수 + 한 운동
@@ -118,7 +122,7 @@ class _WorkoutResultScreenState extends State<WorkoutResultScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: N2.bg,
-      body: SafeArea(
+      body: MaxSafeArea(
         bottom: false,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -269,11 +273,11 @@ class _WorkoutResultScreenState extends State<WorkoutResultScreen> {
                         color: Color(0xFF6B3F12))),
                 _bigNumber('${s?.streakDays ?? 0}', '일'),
                 if ((s?.bestStreakDays ?? 0) > 0)
-                  Text('최고 기록 ${s!.bestStreakDays}일 · 이틀 연속 쉬면 끊겨요',
-                      style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w500,
-                          color: Color(0xFF6B3F12))),
+                  // 좁은 폰(320)은 뒷말을 통째로 다음 줄로 (단어 중간에서 안 끊기게, 2026-12-31)
+                  Wrap(children: [
+                    Text('최고 기록 ${s!.bestStreakDays}일 · ', style: _streakSubStyle),
+                    const Text('이틀 연속 쉬면 끊겨요', style: _streakSubStyle),
+                  ]),
               ],
             ),
           ),

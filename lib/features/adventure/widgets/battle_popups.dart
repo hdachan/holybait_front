@@ -194,7 +194,7 @@ Future<void> showBattleResultDialog(
   final tiles = <(String, String, String)>[
     if (win) (_expSvg, '+${result.expGained}', '경험치'),
     if (win) (_goldSvg, '+${result.goldGained}', '골드'),
-    if (result.materialGained > 0) (_materialSvg, '+${result.materialGained}', '흔한 재료'),
+    if (win && result.materialGained > 0) (_materialSvg, '+${result.materialGained}', '흔한 재료'),
   ];
   final extras = <String>[
     if (result.levelsGained > 0) '⬆️ 레벨업 ${result.levelsGained}번!',
@@ -233,10 +233,42 @@ Future<void> showBattleResultDialog(
                   ],
                 ]),
               ],
-              if (!win && tiles.isEmpty) ...[
-                const SizedBox(height: 10),
-                const Text('다음엔 더 강해져서 도전하세요!',
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: _sub)),
+              // 패배 (시안 holyhabit_defeat_roulette.zip): 응원 한 줄 + 챙긴 재료 한 줄
+              if (!win) ...[
+                const SizedBox(height: 8),
+                const Text('다음엔 더 강해져서 다시 도전해요!',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: _ink)),
+                if (result.materialGained > 0) ...[
+                  const SizedBox(height: 14),
+                  _FadeUp(
+                    delayMs: 250,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFFFBF3),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: _line),
+                        boxShadow: const [BoxShadow(color: Color(0x2E5A3A20), offset: Offset(0, 2))],
+                      ),
+                      child: Row(children: [
+                        SvgPicture.string(_materialSvg, width: 26, height: 26),
+                        const SizedBox(width: 12),
+                        const Expanded(
+                            child: Text('흔한 재료',
+                                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: _ink))),
+                        Text('+${result.materialGained}',
+                            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: _ink)),
+                      ]),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  const Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text('져도 재료는 조금 챙겼어요',
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF9A7A5A))),
+                  ),
+                ],
               ],
               for (final e in extras) ...[
                 const SizedBox(height: 8),
@@ -297,7 +329,7 @@ Future<void> showBattleResultDialog(
                 height: 58,
                 child: Stack(children: [
                   SvgPicture.string(
-                      win ? _ribbonSvg('#F3AC51', '#B5701F') : _ribbonSvg('#B9A58C', '#8C6A4A'),
+                      win ? _ribbonSvg('#F3AC51', '#B5701F') : _ribbonSvg('#9A8370', '#6E5A48'),
                       width: 250,
                       height: 58),
                   Positioned(

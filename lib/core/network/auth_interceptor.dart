@@ -100,6 +100,14 @@ class AuthInterceptor extends Interceptor {
       case AuthErrorCode.accessTokenExpired:
         await _handleRefresh(err, handler);
 
+      case AuthErrorCode.otherDeviceLogin:
+        await SecureStorage.clearAll();
+        _showOtherDeviceDialog();
+        handler.reject(DioException(
+          requestOptions: err.requestOptions,
+          error: AppException('다른 기기에서 로그인했어요.', errorCode: errorCode),
+        ));
+
       case AuthErrorCode.refreshTokenExpired:
       case AuthErrorCode.refreshTokenReused:
         await SecureStorage.clearAll();
@@ -253,7 +261,13 @@ class AuthInterceptor extends Interceptor {
         // 인터넷 끊김·서버 재시작·서버 오류는 로그인을 유지 → 이번 요청만 실패, 다음에 다시 시도
         final status = e.response?.statusCode;
         if (status == 401 || status == 403) {
-          await _endSession();
+          final data = e.response?.data;
+          if (data is Map && data['code']?.toString() == AuthErrorCode.otherDeviceLogin.code) {
+            await SecureStorage.clearAll();
+            _showOtherDeviceDialog();
+          } else {
+            await _endSession();
+          }
         } else if (_isConnectionProblem(e)) {
           _showConnectionNotice();
         }
@@ -296,6 +310,10 @@ class AuthInterceptor extends Interceptor {
       behavior: SnackBarBehavior.floating,
       duration: Duration(seconds: 3),
     ));
+  }
+
+  void _showOtherDeviceDialog() {
+    _showSessionExpiredDialog('같은 계정으로 다른 기기에서 로그인해서\n이 기기는 로그아웃됐어요.', title: '다른 기기에서 로그인');
   }
 
   Future<void> _endSession() async {

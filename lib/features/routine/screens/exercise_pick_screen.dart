@@ -5,6 +5,7 @@ import '../../../data/models/exercise_model.dart';
 import '../../../core/widgets/n2.dart';
 import '../../../core/widgets/focus_ui.dart';
 import '../../tutorial/routine_tutorial.dart';
+import '../../../core/widgets/max_width.dart';
 
 /// 운동 추가 (2026-12-07 시안 N2 routine_add 02·03)
 /// - onComplete 없음: 새 루틴/루틴 수정 화면용 (RoutineProvider.selectedExercises에 바로 넣음)
@@ -104,7 +105,7 @@ class _ExercisePickScreenState extends State<ExercisePickScreen> {
   Widget _buildFocus(List<ExerciseModel> exercises) {
     return Scaffold(
       backgroundColor: F.bg,
-      body: Column(
+      body: MaxColumn(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           FocusHeader(
@@ -191,7 +192,7 @@ class _ExercisePickScreenState extends State<ExercisePickScreen> {
       bottomNavigationBar: Container(
         decoration: const BoxDecoration(
             color: F.card, border: Border(top: BorderSide(color: F.line))),
-        child: SafeArea(
+        child: MaxSafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
             child: FocusButton(
@@ -270,7 +271,7 @@ class _ExercisePickScreenState extends State<ExercisePickScreen> {
 
     return Scaffold(
       backgroundColor: N2.bg,
-      body: SafeArea(
+      body: MaxSafeArea(
         bottom: false,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -409,7 +410,7 @@ class _ExercisePickScreenState extends State<ExercisePickScreen> {
           color: N2.bg,
           border: Border(top: BorderSide(color: Color(0xFFE6D6BE))),
         ),
-        child: SafeArea(
+        child: MaxSafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
             child: TutorialTarget(

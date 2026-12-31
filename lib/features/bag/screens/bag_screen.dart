@@ -9,6 +9,7 @@ import '../../../data/models/item_model.dart';
 import '../../adventure/battle_anim/battle_anim_config.dart';
 import '../../shop/screens/shop_screen.dart';
 import '../widgets/effect_widgets.dart';
+import '../../../core/widgets/max_width.dart';
 
 /// 가방 (시안 holyhabit_bag.zip, 2026-12-30): 탭 2개 = 공격 이펙트 / 재료
 /// - 공격 이펙트: 가진 것 카드 + 아직 없는 것은 자물쇠 ??? 칸 + 맨 끝 '상점에서 더 찾기'
@@ -119,7 +120,7 @@ class _BagScreenState extends State<BagScreen> {
             stops: [0, .45, .72, 1],
           ),
         ),
-        child: SafeArea(
+        child: MaxSafeArea(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -198,8 +199,9 @@ class _BagScreenState extends State<BagScreen> {
     final bottom = MediaQuery.of(context).viewPadding.bottom;
     return GridView.builder(
       padding: EdgeInsets.fromLTRB(18, 18, 18, 24 + bottom),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 3,
+      // 넓은 화면(폭 600 이상 = 폴드 폄·태블릿)은 4칸 — 3칸이면 카드가 너무 커짐 (2026-12-31)
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: MediaQuery.sizeOf(context).width >= 600 ? 4 : 3,
         mainAxisSpacing: 12,
         crossAxisSpacing: 12,
         childAspectRatio: 1 / 1.22,

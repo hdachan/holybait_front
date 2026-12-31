@@ -1378,12 +1378,14 @@ class _BattleScreenState extends State<BattleScreen>
       animation: Listenable.merge([_cardInCtrl, _mergeCtrl]),
       builder: (_, __) => LayoutBuilder(builder: (_, box) {
         // 위 알약·제목·아래 안내(약 200)를 빼고 남는 높이에 카드가 들어가게
+        // 넓은 화면이면 카드도 더 크게 (높이가 모자라면 그만큼만)
+        final maxCard = box.maxWidth >= 560 ? 150.0 : 104.0;
         final cardW = math
             .min(
-                104.0,
+                maxCard,
                 math.min(
                     (box.maxWidth - 84) / 3, (box.maxHeight - 200) / 1.5 - 8))
-            .clamp(64.0, 104.0);
+            .clamp(64.0, maxCard);
         final m = Curves.easeInBack.transform(_mergeCtrl.value);
         return Stack(
           children: [
@@ -1707,9 +1709,11 @@ class _BattleScreenState extends State<BattleScreen>
   Widget _mapArea(bool isHoly, String emoji) {
     return LayoutBuilder(builder: (_, box) {
       final cols = _battle.cols, rows = _battle.rows;
+      // 넓은 화면(폴드 폄·태블릿)이면 칸을 더 크게
+      final maxCell = box.maxWidth >= 560 ? 84.0 : 60.0;
       final cell = math
-          .min(60.0, (box.maxWidth - 24 - BattleMap.widthFor(cols, 0)) / cols)
-          .clamp(34.0, 60.0);
+          .min(maxCell, (box.maxWidth - 24 - BattleMap.widthFor(cols, 0)) / cols)
+          .clamp(34.0, maxCell);
       final boardH = rows * (cell + BattleMap.gap) - BattleMap.gap + 32;
       final face = isHoly
           ? Image.asset('assets/images/n2/nav_character_face.png',
@@ -1954,29 +1958,36 @@ class _HpCard extends StatelessWidget {
     this.effects = const [],
   });
 
+  // 화면 폭이 좁으면(폭 350 미만: 아주 작은 폰·폴드 접음) 글씨·알약을 작게
+  // (위 줄이 IntrinsicHeight 라 LayoutBuilder 는 못 씀)
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      _body(MediaQuery.sizeOf(context).width < 350);
+
+  Widget _body(bool small) {
     final ratio = maxHp <= 0 ? 0.0 : (currentHp / maxHp).clamp(0.0, 1.0);
     final align = isMonster ? CrossAxisAlignment.end : CrossAxisAlignment.start;
     final main = isMonster ? MainAxisAlignment.end : MainAxisAlignment.start;
 
     Widget chip(String img, String value) => Container(
-          height: 26,
-          padding: const EdgeInsets.fromLTRB(5, 0, 8, 0),
+          height: small ? 22 : 26,
+          padding: EdgeInsets.fromLTRB(small ? 3 : 5, 0, small ? 6 : 8, 0),
           decoration: BoxDecoration(
               color: const Color(0xFFF5EBDB),
               borderRadius: BorderRadius.circular(13)),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Image.asset(img, width: 18, height: 18),
-            const SizedBox(width: 3),
+            Image.asset(img, width: small ? 15 : 18, height: small ? 15 : 18),
+            const SizedBox(width: 2),
             Text(value,
-                style: const TextStyle(
-                    fontSize: 15, fontWeight: FontWeight.w800, color: N2.ink)),
+                style: TextStyle(
+                    fontSize: small ? 13 : 15, fontWeight: FontWeight.w800, color: N2.ink)),
           ]),
         );
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+      padding: small
+          ? const EdgeInsets.fromLTRB(8, 8, 8, 10)
+          : const EdgeInsets.fromLTRB(12, 10, 12, 12),
       decoration: BoxDecoration(
         color: const Color(0xFFFFFBF3),
         borderRadius: BorderRadius.circular(16),
@@ -1992,15 +2003,20 @@ class _HpCard extends StatelessWidget {
             mainAxisAlignment: main,
             children: [
               icon,
-              const SizedBox(width: 6),
+              SizedBox(width: small ? 4 : 6),
               Flexible(
-                child: Text(name,
+                // 이름이 길면 잘리지 않고 칸에 맞게 작아짐
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment:
+                      isMonster ? Alignment.centerRight : Alignment.centerLeft,
+                  child: Text(name,
                     maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontSize: 14,
+                    style: TextStyle(
+                        fontSize: small ? 13 : 14,
                         fontWeight: FontWeight.w700,
                         color: N2.line)),
+                ),
               ),
             ],
           ),
@@ -2066,7 +2082,7 @@ class _HpCard extends StatelessWidget {
           const SizedBox(height: 6),
           Wrap(
             alignment: isMonster ? WrapAlignment.end : WrapAlignment.start,
-            spacing: 6,
+            spacing: small ? 4 : 6,
             runSpacing: 4,
             children: [
               chip('assets/images/n2/icon_sword.png', '$atk'),

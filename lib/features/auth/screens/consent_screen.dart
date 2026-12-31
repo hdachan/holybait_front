@@ -3,7 +3,8 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../provider/auth_provider.dart';
-import '../../../core/widgets/app_background.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+import '../../../core/widgets/n2.dart';
 import '../../../core/constants/link_constants.dart';
 
 class ConsentScreen extends StatefulWidget {
@@ -51,127 +52,144 @@ class _ConsentScreenState extends State<ConsentScreen> {
     }
   }
 
+  // 시안 holyhabit_map_consent.zip consent (2026-12-30): 크림 배경, 로고, 전체 동의 카드 + 항목 카드
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: AppBackground(
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: RadialGradient(
+            center: Alignment(-0.5, -0.6),
+            radius: 1.3,
+            colors: [Color(0xFFFFFDF8), Color(0xFFF8F1E6), Color(0xFFF0E5D3), Color(0xFFE3D3B8)],
+            stops: [0, .4, .7, 1],
+          ),
+        ),
         child: SafeArea(
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
+            padding: const EdgeInsets.symmetric(horizontal: 20),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const SizedBox(height: 48),
-
-                // 제목
-                const Text('HolyHabit 시작하기',
-                    style: TextStyle(
-                        fontSize: 28,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white)),
-                const SizedBox(height: 8),
-                Text('아래 약관에 동의해주세요',
-                    style: TextStyle(
-                        fontSize: 14,
-                        color: Colors.white.withOpacity(0.5))),
-
-                const SizedBox(height: 32),
-
-                // 전체 동의
-                GestureDetector(
-                  onTap: () => _toggleAll(!_allAgreed),
-                  child: Row(
-                    children: [
-                      _CheckCircle(checked: _allAgreed),
-                      const SizedBox(width: 10),
-                      const Text('전체 동의',
-                          style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.white)),
-                    ],
+                Expanded(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const SizedBox(height: 36),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: SvgPicture.asset('assets/images/ui/holyhabit_logo.svg', height: 50),
+                        ),
+                        const SizedBox(height: 22),
+                        const Text('홀리해빗에\n오신 걸 환영해요!',
+                            style: TextStyle(
+                                fontSize: 27, height: 1.3, fontWeight: FontWeight.w900, letterSpacing: -.6, color: N2.ink)),
+                        const SizedBox(height: 10),
+                        const Text('시작하기 전에 약관을 확인해 주세요',
+                            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: N2.line)),
+                        const SizedBox(height: 24),
+                        // 전체 동의
+                        GestureDetector(
+                          onTap: () => _toggleAll(!_allAgreed),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFFFBF3),
+                              borderRadius: BorderRadius.circular(18),
+                              border: Border.all(color: _allAgreed ? const Color(0xFFF3AC51) : N2.line,
+                                  width: _allAgreed ? 2 : 1),
+                              boxShadow: const [BoxShadow(color: Color(0x405A3A20), offset: Offset(0, 3))],
+                            ),
+                            child: Row(children: [
+                              _CheckCircle(checked: _allAgreed, size: 28),
+                              const SizedBox(width: 12),
+                              const Expanded(
+                                child: Text('전체 동의하기',
+                                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: N2.ink)),
+                              ),
+                              const Text('선택 항목 포함',
+                                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: N2.inkSub)),
+                            ]),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFFFBF3),
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(color: const Color(0xFFE3D2B6)),
+                          ),
+                          child: Column(children: [
+                            _ConsentRow(
+                              required: true,
+                              label: '만 14세 이상이에요',
+                              checked: _ageAgreed,
+                              onChanged: (v) => setState(() => _ageAgreed = v),
+                            ),
+                            const _Divider(),
+                            _ConsentRow(
+                              required: true,
+                              label: '서비스 이용약관',
+                              checked: _termsAgreed,
+                              onChanged: (v) => setState(() => _termsAgreed = v),
+                              onDetail: () => _openUrl(LinkConstants.terms),
+                            ),
+                            const _Divider(),
+                            _ConsentRow(
+                              required: true,
+                              label: '개인정보 처리방침',
+                              checked: _privacyAgreed,
+                              onChanged: (v) => setState(() => _privacyAgreed = v),
+                              onDetail: () => _openUrl(LinkConstants.privacyPolicy),
+                            ),
+                            const _Divider(),
+                            _ConsentRow(
+                              required: false,
+                              label: '마케팅 정보 받기',
+                              sub: '이벤트 소식',
+                              checked: _marketingAgreed,
+                              onChanged: (v) => setState(() => _marketingAgreed = v),
+                              onDetail: () => _openUrl(LinkConstants.marketing),
+                            ),
+                          ]),
+                        ),
+                        const SizedBox(height: 20),
+                      ],
+                    ),
                   ),
                 ),
-
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  child: Divider(color: Colors.white.withOpacity(0.1)),
-                ),
-
-                // 필수 - 만 14세 이상
-                _ConsentRow(
-                  label: '[필수] 만 14세 이상입니다',
-                  checked: _ageAgreed,
-                  onChanged: (v) => setState(() => _ageAgreed = v),
-                ),
-                const SizedBox(height: 16),
-
-                // 필수 - 서비스 이용약관
-                _ConsentRow(
-                  label: '[필수] 서비스 이용약관',
-                  checked: _termsAgreed,
-                  onChanged: (v) => setState(() => _termsAgreed = v),
-                  onDetail: () => _openUrl(LinkConstants.terms),
-                ),
-                const SizedBox(height: 16),
-
-                // 필수 - 개인정보 처리방침
-                _ConsentRow(
-                  label: '[필수] 개인정보 처리방침',
-                  checked: _privacyAgreed,
-                  onChanged: (v) => setState(() => _privacyAgreed = v),
-                  onDetail: () => _openUrl(LinkConstants.privacyPolicy),
-                ),
-                const SizedBox(height: 16),
-
-                // 선택 - 마케팅
-                _ConsentRow(
-                  label: '[선택] 마케팅 정보 수신',
-                  checked: _marketingAgreed,
-                  onChanged: (v) => setState(() => _marketingAgreed = v),
-                  onDetail: () => _openUrl(LinkConstants.marketing),
-                ),
-
-                const Spacer(),
-
-                // 동의하고 시작하기 버튼
-                SizedBox(
-                  width: double.infinity,
-                  height: 56,
-                  child: ElevatedButton(
-                    onPressed: _canProceed && !_isSaving ? _onConfirm : null,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFFF4A259),
-                      foregroundColor: Colors.black,
-                      disabledBackgroundColor:
-                      Colors.white.withOpacity(0.1),
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14)),
-                      elevation: 0,
-                    ),
+                // 시작 버튼 (필수 3개 전에는 꺼짐)
+                GestureDetector(
+                  onTap: _canProceed && !_isSaving ? _onConfirm : null,
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    height: 56,
+                    alignment: Alignment.center,
+                    decoration: _canProceed
+                        ? BoxDecoration(
+                            gradient: N2.orangeGradient,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: N2.line),
+                            boxShadow: const [BoxShadow(color: Color(0x595A3A20), offset: Offset(0, 2))],
+                          )
+                        : BoxDecoration(
+                            color: const Color(0xFFE3D3B8),
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: const Color(0xFFD2BE9C)),
+                          ),
                     child: _isSaving
                         ? const SizedBox(
-                        width: 22,
-                        height: 22,
-                        child: CircularProgressIndicator(
-                            strokeWidth: 2, color: Colors.black))
-                        : const Text('동의하고 시작하기',
-                        style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold)),
+                            width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: N2.ink))
+                        : Text(_canProceed ? '동의하고 시작하기' : '필수 항목에 동의해 주세요',
+                            style: TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w900,
+                                color: _canProceed ? N2.ink : const Color(0xFF9A7A5A))),
                   ),
                 ),
-                const SizedBox(height: 12),
-                Center(
-                  child: Text(
-                    '필수 항목에 동의해야 서비스를 이용할 수 있어요',
-                    style: TextStyle(
-                        fontSize: 12,
-                        color: Colors.white.withOpacity(0.3)),
-                  ),
-                ),
-                const SizedBox(height: 24),
+                const SizedBox(height: 20),
               ],
             ),
           ),
@@ -194,15 +212,19 @@ class _ConsentScreenState extends State<ConsentScreen> {
   }
 }
 
-// ── 동의 항목 행 ──
+// ── 동의 항목 줄 ──
 class _ConsentRow extends StatelessWidget {
+  final bool required;
   final String label;
+  final String? sub;
   final bool checked;
   final ValueChanged<bool> onChanged;
-  final VoidCallback? onDetail; // 없으면 '보기' 안 보임
+  final VoidCallback? onDetail; // 없으면 > 안 보임
 
   const _ConsentRow({
+    required this.required,
     required this.label,
+    this.sub,
     required this.checked,
     required this.onChanged,
     this.onDetail,
@@ -210,68 +232,74 @@ class _ConsentRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        GestureDetector(
-          onTap: () => onChanged(!checked),
-          child: _CheckCircle(checked: checked),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: GestureDetector(
-            onTap: () => onChanged(!checked),
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: 14,
-                color: checked
-                    ? Colors.white
-                    : Colors.white.withOpacity(0.5),
+    return GestureDetector(
+      onTap: () => onChanged(!checked),
+      behavior: HitTestBehavior.opaque,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 16),
+        child: Row(children: [
+          _CheckCircle(checked: checked, size: 24),
+          const SizedBox(width: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+            decoration: BoxDecoration(
+              color: required ? const Color(0xFFFDE8C5) : const Color(0xFFEFE6D8),
+              borderRadius: BorderRadius.circular(7),
+              border: Border.all(color: required ? const Color(0xFFF3AC51) : const Color(0xFFCDB89A)),
+            ),
+            child: Text(required ? '필수' : '선택',
+                style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    color: required ? const Color(0xFFC77A1E) : const Color(0xFF9A7A5A))),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(label, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: N2.ink)),
+              if (sub != null)
+                Text(sub!, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: N2.inkSub)),
+            ]),
+          ),
+          if (onDetail != null)
+            GestureDetector(
+              onTap: onDetail,
+              behavior: HitTestBehavior.opaque,
+              child: const Padding(
+                padding: EdgeInsets.fromLTRB(12, 6, 2, 6),
+                child: Icon(Icons.chevron_right_rounded, color: N2.line, size: 24),
               ),
             ),
-          ),
-        ),
-        if (onDetail != null) GestureDetector(
-          onTap: onDetail,
-          child: Text(
-            '보기',
-            style: TextStyle(
-              fontSize: 12,
-              color: Colors.white.withOpacity(0.3),
-              decoration: TextDecoration.underline,
-              decorationColor: Colors.white.withOpacity(0.3),
-            ),
-          ),
-        ),
-      ],
+        ]),
+      ),
     );
   }
 }
 
-// ── 체크 원 ──
+class _Divider extends StatelessWidget {
+  const _Divider();
+  @override
+  Widget build(BuildContext context) => Container(height: 1, color: const Color(0xFFEADBC4));
+}
+
+// ── 체크 동그라미 ──
 class _CheckCircle extends StatelessWidget {
   final bool checked;
-  const _CheckCircle({required this.checked});
+  final double size;
+  const _CheckCircle({required this.checked, this.size = 24});
 
   @override
   Widget build(BuildContext context) {
     return AnimatedContainer(
       duration: const Duration(milliseconds: 200),
-      width: 22,
-      height: 22,
+      width: size,
+      height: size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: checked ? const Color(0xFFF4A259) : Colors.transparent,
-        border: Border.all(
-          color: checked
-              ? const Color(0xFFF4A259)
-              : Colors.white.withOpacity(0.3),
-          width: 2,
-        ),
+        color: checked ? const Color(0xFFF3AC51) : Colors.white,
+        border: Border.all(color: checked ? N2.line : const Color(0xFFC9A97C), width: 2),
       ),
-      child: checked
-          ? const Icon(Icons.check, size: 13, color: Colors.black)
-          : null,
+      child: checked ? Icon(Icons.check_rounded, size: size * .65, color: N2.ink) : null,
     );
   }
 }

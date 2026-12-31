@@ -8,6 +8,7 @@ import '../../../core/widgets/press_bounce.dart';
 import '../../currency/provider/currency_provider.dart';
 import '../../adventure/provider/adventure_provider.dart';
 import '../widgets/effect_shop_section.dart';
+import '../../../core/widgets/max_width.dart';
 
 /// 상점 = "갑판 시장" (시안 N2 ShopDeckB2, 2026-12-08)
 /// 나무 갑판 판자 위에 "WANTED 선원 모집" 쪽지 + 주황 모집 버튼 (= 캐릭터 뽑기, 골드 = 열매)
@@ -29,7 +30,7 @@ class ShopScreen extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: N2.bg,
-      body: SafeArea(
+      body: MaxSafeArea(
         bottom: false,
         child: Column(
           children: [

@@ -12,6 +12,7 @@ import '../../../core/widgets/press_bounce.dart';
 import '../../../core/widgets/n2.dart';
 import '../widgets/evolve_sheet.dart';
 import '../widgets/stat_detail_sheet.dart';
+import '../../../core/widgets/max_width.dart';
 
 /// 캐릭터 (2026-12-06 시안 N2)
 /// 레벨 깃발 + 경험치 막대 / 왼쪽 상점, 오른쪽 가방·퀘스트 / 캐릭터(누르면 통통 + 하트) /
@@ -187,7 +188,7 @@ class _CharacterScreenState extends State<CharacterScreen> {
 
     return DecoratedBox(
       decoration: const BoxDecoration(gradient: N2.radialBg),
-      child: SafeArea(
+      child: MaxSafeArea(
         bottom: false,
         child: Column(
           children: [
@@ -322,6 +323,147 @@ class _CharacterScreenState extends State<CharacterScreen> {
   }
 }
 
+// ── 경험치 채움: 값이 바뀌면 0.6초 동안 늘어나고, 2.8초마다 빛이 지나감 ──
+class _ExpFill extends StatefulWidget {
+  final double progress;
+  const _ExpFill({required this.progress});
+
+  @override
+  State<_ExpFill> createState() => _ExpFillState();
+}
+
+class _ExpFillState extends State<_ExpFill>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _shine = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 2800))
+    ..repeat();
+
+  @override
+  void dispose() {
+    _shine.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final reduce = MediaQuery.of(context).disableAnimations;
+    final p = widget.progress.clamp(0.0, 1.0);
+    return Stack(
+      children: [
+        TweenAnimationBuilder<double>(
+          tween: Tween(end: p),
+          duration: Duration(milliseconds: reduce ? 0 : 600),
+          curve: const Cubic(.3, .7, .3, 1),
+          builder: (context, v, _) => Align(
+            alignment: Alignment.centerLeft,
+            child: FractionallySizedBox(
+              widthFactor: v,
+              heightFactor: 1,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(6),
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: Container(
+                        decoration: const BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              Color(0xFF9BD25C),
+                              Color(0xFF6FAF3A),
+                              Color(0xFF5F8A30)
+                            ],
+                            stops: [0, 0.5, 1],
+                          ),
+                        ),
+                      ),
+                    ),
+                    // 위쪽 밝은 줄
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      top: 0,
+                      height: 2,
+                      child: Container(color: const Color(0x73FFFFFF)),
+                    ),
+                    if (!reduce) _shineLayer(),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        // 막대 안쪽 위 그림자
+        Positioned(
+          left: 0,
+          right: 0,
+          top: 0,
+          height: 5,
+          child: IgnorePointer(
+            child: Container(
+              decoration: BoxDecoration(
+                borderRadius:
+                    const BorderRadius.vertical(top: Radius.circular(6)),
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.black.withValues(alpha: 0.22),
+                    Colors.transparent
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  // 빛: 채움 폭의 30% 크기, 왼쪽 -35% → 115% (앞 60% 동안), 나머지는 쉼
+  Widget _shineLayer() {
+    return Positioned.fill(
+      child: LayoutBuilder(builder: (context, c) {
+        final w = c.maxWidth;
+        return AnimatedBuilder(
+          animation: _shine,
+          builder: (context, _) {
+            final t = (_shine.value / 0.6).clamp(0.0, 1.0);
+            final e = Curves.easeInOut.transform(t);
+            final left = w * (-0.35 + 1.5 * e);
+            return Stack(
+              children: [
+                Positioned(
+                  left: left,
+                  top: 0,
+                  bottom: 0,
+                  width: w * 0.3,
+                  child: Transform(
+                    alignment: Alignment.center,
+                    transform: Matrix4.skewX(-0.35),
+                    child: const DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [
+                            Color(0x00FFFFFF),
+                            Color(0xBFFFFFFF),
+                            Color(0x00FFFFFF)
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
+        );
+      }),
+    );
+  }
+}
+
 // ── 레벨: 초록 깃발 + 경험치 막대 (누르면 숫자) ──
 class _LevelBar extends StatelessWidget {
   final CharacterStatModel stat;
@@ -358,28 +500,7 @@ class _LevelBar extends StatelessWidget {
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(color: N2.line, width: 0.75),
                   ),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: FractionallySizedBox(
-                      widthFactor: stat.expProgress,
-                      heightFactor: 1,
-                      child: Container(
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(6),
-                          gradient: const LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [
-                              Color(0xFF9BD25C),
-                              Color(0xFF6FAF3A),
-                              Color(0xFF5F8A30)
-                            ],
-                            stops: [0, 0.5, 1],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
+                  child: _ExpFill(progress: stat.expProgress),
                 ),
               ),
             ),

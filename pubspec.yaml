@@ -58,7 +58,6 @@ flutter_launcher_icons: # ✅ 추가 (최상위 레벨, flutter: 와 같은 들�
 
 flutter:
   assets:
-    - assets/images/adventure/
     - assets/images/monsters/
     # 새 몬스터 (frame-lab에서 내보냄)
     - assets/images/monsters/monster_pink_snake/

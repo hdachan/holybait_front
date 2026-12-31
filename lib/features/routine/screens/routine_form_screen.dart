@@ -9,6 +9,7 @@ import '../../../core/widgets/press_bounce.dart';
 import '../../../core/widgets/focus_ui.dart';
 import 'exercise_pick_screen.dart';
 import '../../tutorial/routine_tutorial.dart';
+import '../../../core/widgets/max_width.dart';
 
 /// 새로운 루틴 / 루틴 수정 (2026-12-07 시안 N2 routine_add 01)
 class RoutineFormScreen extends StatefulWidget {
@@ -192,7 +193,7 @@ class _RoutineFormScreenState extends State<RoutineFormScreen> {
         label: '+ 운동 추가하기', soft: true, height: 52, onPressed: _openPick);
     return Scaffold(
       backgroundColor: F.bg,
-      body: Column(
+      body: MaxColumn(
         children: [
           FocusHeader(
             title: isEditMode ? '루틴 수정' : '새로운 루틴',
@@ -303,7 +304,7 @@ class _RoutineFormScreenState extends State<RoutineFormScreen> {
       bottomNavigationBar: Container(
         decoration: const BoxDecoration(
             color: F.card, border: Border(top: BorderSide(color: F.line))),
-        child: SafeArea(
+        child: MaxSafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
             child: FocusButton(
@@ -324,7 +325,7 @@ class _RoutineFormScreenState extends State<RoutineFormScreen> {
 
     return Scaffold(
       backgroundColor: N2.bg,
-      body: SafeArea(
+      body: MaxSafeArea(
         bottom: false,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -499,7 +500,7 @@ class _RoutineFormScreenState extends State<RoutineFormScreen> {
           color: N2.bg,
           border: Border(top: BorderSide(color: Color(0xFFE6D6BE))),
         ),
-        child: SafeArea(
+        child: MaxSafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
             child: TutorialTarget(
